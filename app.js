@@ -226,11 +226,13 @@
     }
 
     refreshBoardState() {
+      const matchState = { active: this.activeCard, bonus: this.bonusCards };
       for (const slot of this.board) {
         const div = this.boardEl.querySelector(`[data-id="${slot.id}"]`);
         if (!div) continue;
         div.classList.toggle("cleared", slot.cleared);
-        div.classList.toggle("playable", !slot.cleared && this.isExposed(slot));
+        const playable = !slot.cleared && this.isExposed(slot) && Engine.matchesActive(slot.card, matchState);
+        div.classList.toggle("playable", playable);
       }
     }
 
@@ -308,6 +310,7 @@
       if (this.status !== "playing") return;
       if (this.streak === 0 || this.streak % Engine.COMBO_INTERVAL !== 0) return;
       if (this.stock.length === 0) return;
+      if (this.bonusCards.length >= Engine.MAX_BONUS_CARDS) return;
 
       const fromRect = this.stockImgEl.getBoundingClientRect();
       const bonusCard = this.stock.pop();
@@ -317,6 +320,7 @@
       this.pushHistory("bonus", null, false);
       this.renderPiles();
       this.renderStats();
+      this.refreshBoardState();
       this.flashBonus();
       const fan = this.wasteFanEl.children;
       this.flyToActive(fromRect, fan[fan.length - 1], Engine.assetName(bonusCard));
@@ -401,6 +405,7 @@
       this.pushHistory("draw", null, missed);
       this.renderPiles();
       this.renderStats();
+      this.refreshBoardState();
       this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(this.activeCard));
       this.checkEnd();
     }

@@ -152,7 +152,7 @@ window.Engine = (function () {
       let bonus = state.bonus;
       const streak = state.streak + 1;
       let stockPtr = state.stockPtr;
-      if (streak % COMBO_INTERVAL === 0 && stockPtr < stockSeq.length) {
+      if (streak % COMBO_INTERVAL === 0 && stockPtr < stockSeq.length && bonus.length < MAX_BONUS_CARDS) {
         bonus = pushBonus(bonus, stockSeq[stockPtr]);
         stockPtr += 1;
       }
