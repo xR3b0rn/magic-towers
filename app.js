@@ -37,15 +37,15 @@
     { value: 18, label: "18" },
     { value: DECK_SIZE - BOARD_SIZE, label: `${DECK_SIZE - BOARD_SIZE} (voll)` },
   ];
-  const PREVIEW_OPTIONS = [
-    { value: false, label: "Verdeckt" },
-    { value: true, label: "Offen" },
+  const VISIBILITY_OPTIONS = [
+    { value: true, label: "Verdeckt" },
+    { value: false, label: "Offen" },
   ];
 
   const DEFAULT_SETTINGS = {
     timeLimit: 120,
     stockSize: DECK_SIZE - BOARD_SIZE,
-    preview: false,
+    hideUnplayable: false,
   };
 
   class Game {
@@ -93,7 +93,7 @@
       this.timeSliderValueEl.textContent = `${DEFAULT_SETTINGS.timeLimit}s`;
 
       this.buildSetupChips("#setup-stock", STOCK_OPTIONS, "stockSize");
-      this.buildSetupChips("#setup-preview", PREVIEW_OPTIONS, "preview");
+      this.buildSetupChips("#setup-hidden", VISIBILITY_OPTIONS, "hideUnplayable");
 
       this.setupAnalysisUI(el);
 
@@ -227,13 +227,21 @@
         div.style.zIndex = String(Engine.MAX_LEVEL - pos.level + 1);
         div.dataset.id = slot.id;
         const img = document.createElement("img");
-        img.src = slot.cleared ? "" : Engine.assetName(slot.card);
-        img.alt = slot.cleared ? "" : Engine.rankLabel(slot.card.rank) + " of " + slot.card.suit;
         div.appendChild(img);
         div.addEventListener("click", () => this.play(slot.id));
         this.boardEl.appendChild(div);
       }
       this.refreshBoardState();
+    }
+
+    // Whether a slot's face should currently be shown. Cleared slots have no
+    // card to show at all; everything else always shows its face unless the
+    // "nicht spielbare Karten verdeckt" setting is on and the card isn't a
+    // legal play right now — in which case it shows the card back instead.
+    isFaceShown(slot, playable) {
+      if (slot.cleared) return false;
+      if (!this.settings.hideUnplayable) return true;
+      return playable;
     }
 
     refreshBoardState() {
@@ -243,16 +251,25 @@
         if (!div) continue;
         div.classList.toggle("cleared", slot.cleared);
         const playable = !slot.cleared && this.isExposed(slot) && Engine.matchesActive(slot.card, matchState);
-        div.classList.toggle("playable", playable);
+        const faceShown = this.isFaceShown(slot, playable);
+        const img = div.querySelector("img");
+        if (slot.cleared) {
+          img.src = "";
+          img.alt = "";
+        } else if (faceShown) {
+          img.src = Engine.assetName(slot.card);
+          img.alt = Engine.rankLabel(slot.card.rank) + " of " + slot.card.suit;
+        } else {
+          img.src = "cards/card_back.png";
+          img.alt = "";
+        }
       }
     }
 
     renderPiles() {
-      const topStockCard = this.stock[this.stock.length - 1];
-      const showFaceUp = this.settings.preview && topStockCard;
-      this.stockImgEl.src = this.stock.length
-        ? (showFaceUp ? Engine.assetName(topStockCard) : "cards/card_back.png")
-        : "";
+      // The stock pile is always face-down — only the active/bonus cards
+      // and (optionally) playable board cards reveal their rank.
+      this.stockImgEl.src = this.stock.length ? "cards/card_back.png" : "";
       this.stockImgEl.style.visibility = this.stock.length ? "visible" : "hidden";
       this.stockCountEl.textContent = String(this.stock.length);
 
