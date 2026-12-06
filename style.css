@@ -99,6 +99,23 @@ header {
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) rotate(0deg); }
 }
 
+.tower-sparkle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 14px;
+  pointer-events: none;
+  z-index: 49;
+  animation: tower-sparkle 0.9s ease-out forwards;
+}
+@keyframes tower-sparkle {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.6);
+  }
+}
+
 footer {
   flex-shrink: 0;
   display: flex;

@@ -324,7 +324,7 @@
       this.score += CARD_SCORE + Math.min(this.streak - 1, 8) * 2;
       if (slotId === "t_l" || slotId === "t_m" || slotId === "t_r") this.score += PEAK_BONUS;
 
-      this.checkTowers();
+      this.checkTowers(slotId);
       this.pushHistory("play", slotId, false);
       this.renderPiles();
       this.renderStats();
@@ -426,24 +426,25 @@
       }, 350);
     }
 
-    checkTowers() {
+    checkTowers(triggerSlotId) {
       const groups = { left: Engine.LEFT_TOWER, middle: Engine.MIDDLE_TOWER, right: Engine.RIGHT_TOWER };
-      const peakSlot = { left: "t_l", middle: "t_m", right: "t_r" };
       for (const [name, idxs] of Object.entries(groups)) {
         if (this.towerDone[name]) continue;
         if (idxs.every((idx) => this.board[idx].cleared)) {
           this.towerDone[name] = true;
           this.score += TOWER_BONUS;
-          this.celebrateTower(peakSlot[name]);
+          this.celebrateTower(triggerSlotId);
         }
       }
     }
 
-    // A short-lived diamond burst where the tower's peak used to be, so the
-    // tower bonus that just landed (TOWER_BONUS) is actually visible instead
-    // of only showing up as a jump in the score number.
-    celebrateTower(peakSlotId) {
-      const pos = Engine.positionFor(peakSlotId);
+    // A short-lived sparkling diamond burst right where the tower's last
+    // card lay, so the tower bonus that just landed (TOWER_BONUS) is
+    // actually visible instead of only showing up as a jump in the score
+    // number. A handful of small sparkle particles fly outward from the
+    // main diamond for a glittering effect.
+    celebrateTower(slotId) {
+      const pos = Engine.positionFor(slotId);
       const div = document.createElement("div");
       div.className = "tower-celebration";
       div.style.left = pos.x + "%";
@@ -451,6 +452,22 @@
       div.textContent = "💎";
       this.boardEl.appendChild(div);
       setTimeout(() => div.remove(), 900);
+
+      const sparkleCount = 6;
+      for (let i = 0; i < sparkleCount; i++) {
+        const angle = (i / sparkleCount) * Math.PI * 2;
+        const dist = 26 + Math.random() * 14;
+        const sparkle = document.createElement("div");
+        sparkle.className = "tower-sparkle";
+        sparkle.style.left = pos.x + "%";
+        sparkle.style.top = pos.y + "%";
+        sparkle.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+        sparkle.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
+        sparkle.style.animationDelay = `${i * 20}ms`;
+        sparkle.textContent = "✨";
+        this.boardEl.appendChild(sparkle);
+        setTimeout(() => sparkle.remove(), 900);
+      }
     }
 
     drawFromStock() {
@@ -585,6 +602,17 @@
       this.inefficientIndices = inefficientIndices;
       this.analysisAccuracy = decidable > 0 ? Math.round(((decidable - mistakes) / decidable) * 100) : 100;
 
+      // Missed moves (drew from stock despite a legal play existing) are
+      // worth jumping to as well as real mistakes — both are places the
+      // player's analysis benefits from reviewing. Keep a merged, sorted
+      // list for the mistake-jump navigation buttons.
+      const missedIndices = [];
+      for (let i = 1; i < this.history.length; i++) {
+        if (this.history[i].missed) missedIndices.push(i);
+      }
+      this.missedIndices = missedIndices;
+      this.reviewIndices = [...new Set([...mistakeIndices, ...missedIndices])].sort((a, b) => a - b);
+
       // Average thinking time per player decision (play/draw), excluding
       // automatic bonus reveals — same exclusion as the mistake count above.
       let totalSeconds = 0;
@@ -650,21 +678,23 @@
     // Wraps around: analysis opens on the final move by default, where
     // "no mistake after this point" would otherwise leave the next-mistake
     // button permanently disabled even though mistakes exist earlier.
+    // Jumps to both real mistakes and missed moves (drew from stock despite
+    // a legal play existing) — both are decisions worth reviewing.
     jumpToMistake(direction) {
-      const mistakes = this.mistakeIndices || [];
-      if (mistakes.length === 0) return;
+      const targets = this.reviewIndices || [];
+      if (targets.length === 0) return;
       const current = this.currentAnalysisIdx || 0;
       let target = null;
       if (direction < 0) {
-        for (let i = mistakes.length - 1; i >= 0; i--) {
-          if (mistakes[i] < current) { target = mistakes[i]; break; }
+        for (let i = targets.length - 1; i >= 0; i--) {
+          if (targets[i] < current) { target = targets[i]; break; }
         }
-        if (target === null) target = mistakes[mistakes.length - 1];
+        if (target === null) target = targets[targets.length - 1];
       } else {
-        for (let i = 0; i < mistakes.length; i++) {
-          if (mistakes[i] > current) { target = mistakes[i]; break; }
+        for (let i = 0; i < targets.length; i++) {
+          if (targets[i] > current) { target = targets[i]; break; }
         }
-        if (target === null) target = mistakes[0];
+        if (target === null) target = targets[0];
       }
       this.anSliderEl.value = String(target);
       this.renderAnalysisStep(target);
@@ -769,11 +799,11 @@
       this.currentAnalysisIdx = idx;
 
       // Navigation wraps around, so the buttons only go dark when there is
-      // truly no mistake anywhere in the game — not just none in that
-      // direction from the current step.
-      const hasMistakes = (this.mistakeIndices || []).length > 0;
-      this.anPrevMistakeEl.disabled = !hasMistakes;
-      this.anNextMistakeEl.disabled = !hasMistakes;
+      // truly nothing to review anywhere in the game — not just nothing in
+      // that direction from the current step.
+      const hasReviewPoints = (this.reviewIndices || []).length > 0;
+      this.anPrevMistakeEl.disabled = !hasReviewPoints;
+      this.anNextMistakeEl.disabled = !hasReviewPoints;
     }
 
     renderMiniBoard(clearedMask, highlightIdx) {
