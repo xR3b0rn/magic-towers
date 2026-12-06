@@ -1,7 +1,7 @@
 {
   "name": "Magic Towers",
   "short_name": "Magic Towers",
-  "description": "Pyramiden-Solitaire – räume beide Türme ab, bevor die Zeit abläuft.",
+  "description": "Pyramid solitaire – clear all three towers before time runs out.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

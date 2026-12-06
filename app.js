@@ -33,13 +33,13 @@
   // Picking fewer means some cards are shuffled out of play entirely, so
   // there are fewer redraws available — a difficulty knob.
   const STOCK_OPTIONS = [
-    { value: 12, label: "12 (schwer)" },
+    { value: 12, label: "12 (hard)" },
     { value: 18, label: "18" },
-    { value: DECK_SIZE - BOARD_SIZE, label: `${DECK_SIZE - BOARD_SIZE} (voll)` },
+    { value: DECK_SIZE - BOARD_SIZE, label: `${DECK_SIZE - BOARD_SIZE} (full)` },
   ];
   const VISIBILITY_OPTIONS = [
-    { value: true, label: "Verdeckt" },
-    { value: false, label: "Offen" },
+    { value: true, label: "Hidden" },
+    { value: false, label: "Shown" },
   ];
 
   const DEFAULT_SETTINGS = {
@@ -236,7 +236,7 @@
 
     // Whether a slot's face should currently be shown. Cleared slots have no
     // card to show at all; everything else always shows its face unless the
-    // "nicht spielbare Karten verdeckt" setting is on and the card is still
+    // "unplayable cards hidden" setting is on and the card is still
     // buried under others — it stays hidden until it's actually exposed.
     // Exposed cards stay visible regardless of whether they happen to match
     // the active card right now, since they're already playable in
@@ -511,7 +511,7 @@
     endGame(won) {
       this.status = won ? "won" : "lost";
       clearInterval(this.timerHandle);
-      this.overlayTitleEl.textContent = won ? "🏆 Türme gemeistert!" : "⏳ Vorbei";
+      this.overlayTitleEl.textContent = won ? "🏆 Towers mastered!" : "⏳ Time's up";
       this.overlayScoreEl.textContent = `Score: ${this.score}`;
       this.overlayEl.classList.remove("hidden");
     }
@@ -701,25 +701,25 @@
     }
 
     describeAction(entry) {
-      if (entry.action === "start") return "Startaufstellung";
+      if (entry.action === "start") return "Starting layout";
       if (entry.action === "play") {
         const card = this.boardCardsFixed[Engine.SLOT_INDEX[entry.slotId]];
-        return `Karte gespielt: ${entry.slotId} (${cardLabel(card)})`;
+        return `Card played: ${entry.slotId} (${cardLabel(card)})`;
       }
       if (entry.action === "bonus") {
         const card = entry.bonus[entry.bonus.length - 1];
-        return `Combo-Bonus: Karte automatisch aufgedeckt (${cardLabel(card)})`;
+        return `Combo bonus: card revealed automatically (${cardLabel(card)})`;
       }
       if (entry.action === "draw") {
-        const base = `Vom Stapel gezogen (${cardLabel(entry.active)})`;
-        return entry.missed ? `${base} — ein Zug wäre möglich gewesen` : base;
+        const base = `Drew from stock (${cardLabel(entry.active)})`;
+        return entry.missed ? `${base} — a move was possible` : base;
       }
       return entry.action;
     }
 
     renderAnalysisStep(idx) {
       const entry = this.history[idx];
-      this.anStepLabelEl.textContent = `Zug ${idx} / ${this.history.length - 1}`;
+      this.anStepLabelEl.textContent = `Move ${idx} / ${this.history.length - 1}`;
       this.anActionTextEl.textContent = this.describeAction(entry);
       this.anActionTextEl.classList.toggle("missed", !!entry.missed);
 
@@ -728,7 +728,7 @@
       } else if (entry.action === "bonus") {
         this.anTimeTextEl.textContent = "";
       } else {
-        this.anTimeTextEl.textContent = `⏱ ${this.decisionSeconds(idx).toFixed(1)}s für diesen Zug`;
+        this.anTimeTextEl.textContent = `⏱ ${this.decisionSeconds(idx).toFixed(1)}s for this move`;
       }
 
       const result = this.analysisResults[idx];
@@ -739,30 +739,30 @@
       if (idx === 0) {
         this.anVerdictTextEl.textContent = "";
       } else if (entry.action === "bonus") {
-        this.anVerdictTextEl.textContent = "➖ Automatischer Bonuszug (keine Spielerentscheidung)";
+        this.anVerdictTextEl.textContent = "➖ Automatic bonus move (not a player decision)";
         this.anVerdictTextEl.classList.add("neutral");
       } else if (prevResult.solvable !== true) {
-        this.anVerdictTextEl.textContent = "➖ Position war bereits nicht mehr gewinnbar";
+        this.anVerdictTextEl.textContent = "➖ Position was already unwinnable";
         this.anVerdictTextEl.classList.add("neutral");
       } else if (result.solvable === true) {
         const extraMoves = prevResult.movesToWin - 1 >= 0 ? result.movesToWin - (prevResult.movesToWin - 1) : 0;
         if (extraMoves > 0) {
-          this.anVerdictTextEl.textContent = `🐢 Gewinnchance erhalten, aber langsamer als nötig (${extraMoves} Zug${extraMoves === 1 ? "" : "e"} mehr als der schnellste Weg)`;
+          this.anVerdictTextEl.textContent = `🐢 Still winnable, but slower than necessary (${extraMoves} move${extraMoves === 1 ? "" : "s"} more than the fastest path)`;
           this.anVerdictTextEl.classList.add("slow");
           const betterMove = prevResult.move;
           if (betterMove && betterMove.type === "play") {
             const card = this.boardCardsFixed[betterMove.idx];
             this.anBetterTextEl.textContent =
-              `💡 Schneller gewesen wäre: ${Engine.TOPOLOGY[betterMove.idx].id} (${cardLabel(card)}) spielen`;
+              `💡 Faster would have been: play ${Engine.TOPOLOGY[betterMove.idx].id} (${cardLabel(card)})`;
           } else if (betterMove) {
-            this.anBetterTextEl.textContent = "💡 Schneller gewesen wäre: vom Stapel ziehen";
+            this.anBetterTextEl.textContent = "💡 Faster would have been: draw from stock";
           }
         } else {
-          this.anVerdictTextEl.textContent = "✅ Gewinnchance erhalten (optimal)";
+          this.anVerdictTextEl.textContent = "✅ Still winnable (optimal)";
           this.anVerdictTextEl.classList.add("good");
         }
       } else if (result.solvable === false) {
-        this.anVerdictTextEl.textContent = "❌ Fehler – Gewinnchance verspielt";
+        this.anVerdictTextEl.textContent = "❌ Mistake – winning chance lost";
         this.anVerdictTextEl.classList.add("bad");
         // prevResult.solvable is true here (checked above), so it always had
         // a move that would have kept the game winnable — show it.
@@ -770,12 +770,12 @@
         if (betterMove && betterMove.type === "play") {
           const card = this.boardCardsFixed[betterMove.idx];
           this.anBetterTextEl.textContent =
-            `💡 Besser gewesen wäre: ${Engine.TOPOLOGY[betterMove.idx].id} (${cardLabel(card)}) spielen`;
+            `💡 Better would have been: play ${Engine.TOPOLOGY[betterMove.idx].id} (${cardLabel(card)})`;
         } else if (betterMove) {
-          this.anBetterTextEl.textContent = "💡 Besser gewesen wäre: vom Stapel ziehen";
+          this.anBetterTextEl.textContent = "💡 Better would have been: draw from stock";
         }
       } else {
-        this.anVerdictTextEl.textContent = "❓ Unsicher";
+        this.anVerdictTextEl.textContent = "❓ Uncertain";
         this.anVerdictTextEl.classList.add("neutral");
       }
 
@@ -785,14 +785,14 @@
         if (mv && mv.type === "play") {
           highlightIdx = mv.idx;
           const card = this.boardCardsFixed[mv.idx];
-          this.anSolverTextEl.textContent = `Gewinnbar — nächster Zug: ${Engine.TOPOLOGY[mv.idx].id} (${cardLabel(card)})`;
+          this.anSolverTextEl.textContent = `Winnable — next move: play ${Engine.TOPOLOGY[mv.idx].id} (${cardLabel(card)})`;
         } else {
-          this.anSolverTextEl.textContent = "Gewinnbar — nächster Zug: vom Stapel ziehen";
+          this.anSolverTextEl.textContent = "Winnable — next move: draw from stock";
         }
       } else if (result.solvable === false) {
-        this.anSolverTextEl.textContent = "Nicht mehr gewinnbar";
+        this.anSolverTextEl.textContent = "No longer winnable";
       } else {
-        this.anSolverTextEl.textContent = `Unsicher (zu viele Zustände, ${result.nodesExplored} geprüft)`;
+        this.anSolverTextEl.textContent = `Uncertain (too many states, ${result.nodesExplored} checked)`;
       }
 
       this.renderMiniBoard(entry.cleared, highlightIdx);

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <title>Magic Towers</title>
-  <meta name="description" content="Pyramiden-Solitaire: räume beide Türme ab, bevor die Zeit abläuft." />
+  <meta name="description" content="Pyramid solitaire: clear all three towers before time runs out." />
 
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#121a2e" />
@@ -26,7 +26,7 @@
     </div>
     <div class="streak" id="streak"></div>
     <div class="stat right">
-      <span class="label">Zeit</span>
+      <span class="label">Time</span>
       <span class="value" id="time">1:30</span>
     </div>
   </header>
@@ -37,56 +37,56 @@
 
   <div class="rotate-hint">
     <div class="icon">📱↻</div>
-    <p>Magic Towers spielt sich am besten im Querformat – bitte Gerät drehen.</p>
+    <p>Magic Towers plays best in landscape – please rotate your device.</p>
   </div>
 
   <footer>
     <div class="pile" id="stock-pile">
-      <span class="label">Stapel</span>
+      <span class="label">Stock</span>
       <div class="pile-card-wrap">
-        <img id="stock-img" src="cards/card_back.png" alt="Nachziehstapel" />
+        <img id="stock-img" src="cards/card_back.png" alt="Stock pile" />
         <span class="stock-count" id="stock-count">33</span>
       </div>
     </div>
 
     <div class="pile">
-      <span class="label">Aktiv</span>
+      <span class="label">Active</span>
       <div class="waste-fan" id="waste-fan"></div>
     </div>
 
-    <button class="icon-button" id="restart-btn" aria-label="Neustart">⟳</button>
+    <button class="icon-button" id="restart-btn" aria-label="Restart">⟳</button>
   </footer>
 
   <div id="overlay" class="hidden">
     <div class="overlay-card">
-      <h1 id="overlay-title">🏆 Türme gemeistert!</h1>
+      <h1 id="overlay-title">🏆 Towers mastered!</h1>
       <p id="overlay-score">Score: 0</p>
-      <button id="overlay-restart">Nochmal spielen</button>
-      <button id="overlay-analysis" class="secondary-btn">Partie analysieren</button>
+      <button id="overlay-restart">Play again</button>
+      <button id="overlay-analysis" class="secondary-btn">Analyze game</button>
     </div>
   </div>
 
   <div id="analysis" class="hidden">
     <div class="analysis-card">
       <div class="analysis-stats">
-        <div class="stat"><span class="label">Züge</span><span class="value" id="an-total-moves">0</span></div>
-        <div class="stat"><span class="label">Verpasst</span><span class="value" id="an-missed">0</span></div>
-        <div class="stat"><span class="label">Fehler</span><span class="value" id="an-mistakes">0</span></div>
-        <div class="stat"><span class="label">Langsamer</span><span class="value" id="an-inefficient">0</span></div>
-        <div class="stat"><span class="label">Genauigkeit</span><span class="value" id="an-accuracy">100%</span></div>
-        <div class="stat"><span class="label">Ø Zeit/Zug</span><span class="value" id="an-avg-time">0.0s</span></div>
-        <div class="stat"><span class="label">Beste Combo</span><span class="value" id="an-combo">0</span></div>
-        <div class="stat right"><span class="label">Endscore</span><span class="value" id="an-score">0</span></div>
+        <div class="stat"><span class="label">Moves</span><span class="value" id="an-total-moves">0</span></div>
+        <div class="stat"><span class="label">Missed</span><span class="value" id="an-missed">0</span></div>
+        <div class="stat"><span class="label">Mistakes</span><span class="value" id="an-mistakes">0</span></div>
+        <div class="stat"><span class="label">Slower</span><span class="value" id="an-inefficient">0</span></div>
+        <div class="stat"><span class="label">Accuracy</span><span class="value" id="an-accuracy">100%</span></div>
+        <div class="stat"><span class="label">Avg time/move</span><span class="value" id="an-avg-time">0.0s</span></div>
+        <div class="stat"><span class="label">Best combo</span><span class="value" id="an-combo">0</span></div>
+        <div class="stat right"><span class="label">Final score</span><span class="value" id="an-score">0</span></div>
       </div>
 
       <div id="analysis-board-wrap">
         <div id="analysis-board"></div>
-        <div id="analysis-loading" class="hidden">Partie wird analysiert …</div>
+        <div id="analysis-loading" class="hidden">Analyzing game …</div>
       </div>
 
       <div class="analysis-info">
-        <span id="an-step-label">Zug 0 / 0</span>
-        <p id="an-action-text">Startaufstellung</p>
+        <span id="an-step-label">Move 0 / 0</span>
+        <p id="an-action-text">Starting layout</p>
         <p id="an-time-text"></p>
         <p id="an-verdict-text"></p>
         <p id="an-better-text"></p>
@@ -99,18 +99,18 @@
       </div>
 
       <div class="mistake-nav">
-        <button id="an-prev-mistake">◀ Vorheriger Vorfall</button>
-        <button id="an-next-mistake">Nächster Vorfall ▶</button>
+        <button id="an-prev-mistake">◀ Previous issue</button>
+        <button id="an-next-mistake">Next issue ▶</button>
       </div>
 
       <div class="analysis-nav">
-        <button id="an-prev" class="icon-button" aria-label="Zurück">‹</button>
-        <button id="an-next" class="icon-button" aria-label="Weiter">›</button>
+        <button id="an-prev" class="icon-button" aria-label="Back">‹</button>
+        <button id="an-next" class="icon-button" aria-label="Forward">›</button>
       </div>
 
       <div class="analysis-footer">
-        <button id="an-new-game">Neues Spiel</button>
-        <button id="an-close" class="secondary-btn">Schließen</button>
+        <button id="an-new-game">New game</button>
+        <button id="an-close" class="secondary-btn">Close</button>
       </div>
     </div>
   </div>
@@ -120,28 +120,28 @@
       <h1>Magic Towers</h1>
 
       <div class="setup-group">
-        <span class="setup-label">Zeitlimit: <span id="time-slider-value">120s</span></span>
+        <span class="setup-label">Time limit: <span id="time-slider-value">120s</span></span>
         <div class="slider-row">
           <input type="range" id="time-slider" min="30" max="300" step="10" value="120" />
-          <button type="button" class="chip" id="time-infinite-toggle">∞ kein Limit</button>
+          <button type="button" class="chip" id="time-infinite-toggle">∞ no limit</button>
         </div>
       </div>
 
       <div class="setup-group">
-        <span class="setup-label">Kartenanzahl im Stapel</span>
+        <span class="setup-label">Stock pile size</span>
         <div class="chip-row" id="setup-stock" data-setting="stockSize"></div>
       </div>
 
       <div class="setup-group">
-        <span class="setup-label">Nicht spielbare Karten</span>
+        <span class="setup-label">Unplayable cards</span>
         <div class="chip-row" id="setup-hidden" data-setting="hideUnplayable"></div>
       </div>
 
-      <button id="setup-start">Spiel starten</button>
+      <button id="setup-start">Start game</button>
     </div>
   </div>
 
-  <div class="install-hint" id="install-hint">Zum Installieren: Teilen → Zum Home-Bildschirm</div>
+  <div class="install-hint" id="install-hint">To install: Share → Add to Home Screen</div>
 
   <script src="engine.js"></script>
   <script src="app.js"></script>
