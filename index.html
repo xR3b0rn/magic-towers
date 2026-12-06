@@ -72,8 +72,11 @@
       <h1>Magic Towers</h1>
 
       <div class="setup-group">
-        <span class="setup-label">Zeitlimit</span>
-        <div class="chip-row" id="setup-time" data-setting="timeLimit"></div>
+        <span class="setup-label">Zeitlimit: <span id="time-slider-value">120s</span></span>
+        <div class="slider-row">
+          <input type="range" id="time-slider" min="30" max="300" step="10" value="120" />
+          <button type="button" class="chip" id="time-infinite-toggle">∞ kein Limit</button>
+        </div>
       </div>
 
       <div class="setup-group">

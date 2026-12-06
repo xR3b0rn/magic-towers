@@ -78,13 +78,6 @@
   const DECK_SIZE = 52;
   const MAX_LEVEL = Math.max(...TOPOLOGY.map((s) => s.level));
 
-  const TIME_OPTIONS = [
-    { value: 60, label: "60s" },
-    { value: 90, label: "90s" },
-    { value: 120, label: "120s" },
-    { value: 180, label: "180s" },
-    { value: null, label: "∞" },
-  ];
   // "Stock size" = how many of the (52 - board) leftover cards are actually
   // used this round (as the starting waste card plus the drawable stock).
   // Picking fewer means some cards are shuffled out of play entirely, so
@@ -144,6 +137,9 @@
       this.overlayTitleEl = el.querySelector("#overlay-title");
       this.overlayScoreEl = el.querySelector("#overlay-score");
       this.setupEl = el.querySelector("#setup");
+      this.timeSliderEl = el.querySelector("#time-slider");
+      this.timeSliderValueEl = el.querySelector("#time-slider-value");
+      this.timeInfiniteBtn = el.querySelector("#time-infinite-toggle");
 
       this.settings = { ...DEFAULT_SETTINGS };
 
@@ -155,7 +151,21 @@
         this.start();
       });
 
-      this.buildSetupChips("#setup-time", TIME_OPTIONS, "timeLimit");
+      this.timeSliderEl.addEventListener("input", () => {
+        this.settings.timeLimit = parseInt(this.timeSliderEl.value, 10);
+        this.timeInfiniteBtn.classList.remove("selected");
+        this.timeSliderEl.disabled = false;
+        this.timeSliderValueEl.textContent = `${this.settings.timeLimit}s`;
+      });
+      this.timeInfiniteBtn.addEventListener("click", () => {
+        this.settings.timeLimit = null;
+        this.timeInfiniteBtn.classList.add("selected");
+        this.timeSliderEl.disabled = true;
+        this.timeSliderValueEl.textContent = "∞";
+      });
+      this.timeSliderEl.value = String(DEFAULT_SETTINGS.timeLimit);
+      this.timeSliderValueEl.textContent = `${DEFAULT_SETTINGS.timeLimit}s`;
+
       this.buildSetupChips("#setup-stock", STOCK_OPTIONS, "stockSize");
       this.buildSetupChips("#setup-preview", PREVIEW_OPTIONS, "preview");
 
