@@ -236,22 +236,24 @@
 
     // Whether a slot's face should currently be shown. Cleared slots have no
     // card to show at all; everything else always shows its face unless the
-    // "nicht spielbare Karten verdeckt" setting is on and the card isn't a
-    // legal play right now — in which case it shows the card back instead.
-    isFaceShown(slot, playable) {
+    // "nicht spielbare Karten verdeckt" setting is on and the card is still
+    // buried under others — it stays hidden until it's actually exposed.
+    // Exposed cards stay visible regardless of whether they happen to match
+    // the active card right now, since they're already playable in
+    // principle (e.g. the whole starting bottom row).
+    isFaceShown(slot, exposed) {
       if (slot.cleared) return false;
       if (!this.settings.hideUnplayable) return true;
-      return playable;
+      return exposed;
     }
 
     refreshBoardState() {
-      const matchState = { active: this.activeCard, bonus: this.bonusCards };
       for (const slot of this.board) {
         const div = this.boardEl.querySelector(`[data-id="${slot.id}"]`);
         if (!div) continue;
         div.classList.toggle("cleared", slot.cleared);
-        const playable = !slot.cleared && this.isExposed(slot) && Engine.matchesActive(slot.card, matchState);
-        const faceShown = this.isFaceShown(slot, playable);
+        const exposed = !slot.cleared && this.isExposed(slot);
+        const faceShown = this.isFaceShown(slot, exposed);
         const img = div.querySelector("img");
         if (slot.cleared) {
           img.src = "";
@@ -411,13 +413,29 @@
 
     checkTowers() {
       const groups = { left: Engine.LEFT_TOWER, middle: Engine.MIDDLE_TOWER, right: Engine.RIGHT_TOWER };
+      const peakSlot = { left: "t_l", middle: "t_m", right: "t_r" };
       for (const [name, idxs] of Object.entries(groups)) {
         if (this.towerDone[name]) continue;
         if (idxs.every((idx) => this.board[idx].cleared)) {
           this.towerDone[name] = true;
           this.score += TOWER_BONUS;
+          this.celebrateTower(peakSlot[name]);
         }
       }
+    }
+
+    // A short-lived diamond burst where the tower's peak used to be, so the
+    // tower bonus that just landed (TOWER_BONUS) is actually visible instead
+    // of only showing up as a jump in the score number.
+    celebrateTower(peakSlotId) {
+      const pos = Engine.positionFor(peakSlotId);
+      const div = document.createElement("div");
+      div.className = "tower-celebration";
+      div.style.left = pos.x + "%";
+      div.style.top = pos.y + "%";
+      div.textContent = "💎";
+      this.boardEl.appendChild(div);
+      setTimeout(() => div.remove(), 900);
     }
 
     drawFromStock() {
