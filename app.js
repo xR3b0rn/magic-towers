@@ -185,7 +185,18 @@
         bonus: this.bonusCards.slice(),
         score: this.score,
         streak: this.streak,
+        time: Date.now(),
       });
+    }
+
+    // Time between two history entries, in seconds. The combo-bonus reveal
+    // is automatic and recorded in the same frame as the play before it, so
+    // using plain consecutive deltas (rather than only counting player
+    // decisions) still attributes the player's real thinking time to
+    // whichever step follows a bonus, instead of losing it.
+    decisionSeconds(idx) {
+      if (idx <= 0) return null;
+      return (this.history[idx].time - this.history[idx - 1].time) / 1000;
     }
 
     tick() {
@@ -448,10 +459,12 @@
       this.anMissedEl = el.querySelector("#an-missed");
       this.anMistakesEl = el.querySelector("#an-mistakes");
       this.anAccuracyEl = el.querySelector("#an-accuracy");
+      this.anAvgTimeEl = el.querySelector("#an-avg-time");
       this.anComboEl = el.querySelector("#an-combo");
       this.anScoreEl = el.querySelector("#an-score");
       this.anStepLabelEl = el.querySelector("#an-step-label");
       this.anActionTextEl = el.querySelector("#an-action-text");
+      this.anTimeTextEl = el.querySelector("#an-time-text");
       this.anVerdictTextEl = el.querySelector("#an-verdict-text");
       this.anBetterTextEl = el.querySelector("#an-better-text");
       this.anSolverTextEl = el.querySelector("#an-solver-text");
@@ -504,6 +517,17 @@
       this.analysisMistakes = mistakes;
       this.mistakeIndices = mistakeIndices;
       this.analysisAccuracy = decidable > 0 ? Math.round(((decidable - mistakes) / decidable) * 100) : 100;
+
+      // Average thinking time per player decision (play/draw), excluding
+      // automatic bonus reveals — same exclusion as the mistake count above.
+      let totalSeconds = 0;
+      let timedDecisions = 0;
+      for (let i = 1; i < this.history.length; i++) {
+        if (this.history[i].action === "bonus") continue;
+        totalSeconds += this.decisionSeconds(i);
+        timedDecisions++;
+      }
+      this.analysisAvgSeconds = timedDecisions > 0 ? totalSeconds / timedDecisions : 0;
     }
 
     renderMistakeMarks() {
@@ -536,6 +560,7 @@
         this.computeAnalysis();
         this.anMistakesEl.textContent = String(this.analysisMistakes);
         this.anAccuracyEl.textContent = this.analysisAccuracy + "%";
+        this.anAvgTimeEl.textContent = this.analysisAvgSeconds.toFixed(1) + "s";
         this.renderMistakeMarks();
         this.anLoadingEl.classList.add("hidden");
         this.renderAnalysisStep(this.history.length - 1);
@@ -593,6 +618,14 @@
       this.anStepLabelEl.textContent = `Zug ${idx} / ${this.history.length - 1}`;
       this.anActionTextEl.textContent = this.describeAction(entry);
       this.anActionTextEl.classList.toggle("missed", !!entry.missed);
+
+      if (idx === 0) {
+        this.anTimeTextEl.textContent = "";
+      } else if (entry.action === "bonus") {
+        this.anTimeTextEl.textContent = "";
+      } else {
+        this.anTimeTextEl.textContent = `⏱ ${this.decisionSeconds(idx).toFixed(1)}s für diesen Zug`;
+      }
 
       const result = this.analysisResults[idx];
       const prevResult = idx > 0 ? this.analysisResults[idx - 1] : null;
