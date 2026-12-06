@@ -89,7 +89,10 @@ header {
   transform: translate(-50%, -50%);
   font-size: 32px;
   pointer-events: none;
-  z-index: 50;
+  /* Below #overlay/#setup/#analysis (z-index 10+) — #board establishes no
+     stacking context of its own, so without this the diamond would render
+     on top of those full-screen modals instead of staying behind them. */
+  z-index: 8;
   animation: tower-celebrate 0.9s ease-out forwards;
 }
 @keyframes tower-celebrate {
@@ -122,7 +125,7 @@ header {
   transform: translate(-50%, -50%);
   font-size: 14px;
   pointer-events: none;
-  z-index: 49;
+  z-index: 7;
   animation: tower-sparkle 0.9s ease-out forwards;
 }
 @keyframes tower-sparkle {
@@ -148,7 +151,7 @@ footer {
 
 .pile-card-wrap {
   position: relative;
-  width: 50px;
+  width: 60px;
   aspect-ratio: 54 / 76;
 }
 .pile-card-wrap img {
@@ -166,7 +169,7 @@ footer {
   gap: 4px;
 }
 .waste-fan img {
-  width: 46px;
+  width: 60px;
   aspect-ratio: 54 / 76;
   border-radius: 10%;
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
