@@ -276,13 +276,17 @@
       this.stockCountEl.textContent = String(this.stock.length);
 
       this.wasteFanEl.innerHTML = "";
-      [this.activeCard, ...this.bonusCards].forEach((card, i) => {
+      // The active card (i=0) is the front of the fan and must stay fully
+      // visible — bonus cards fan out behind it (offset down-right, lower
+      // z-index), not on top of it. Highest z-index goes to the lowest i.
+      const cards = [this.activeCard, ...this.bonusCards];
+      cards.forEach((card, i) => {
         const img = document.createElement("img");
         img.src = Engine.assetName(card);
         img.alt = `${Engine.rankLabel(card.rank)} of ${card.suit}`;
         img.style.left = `${i * 8}px`;
         img.style.top = `${i * 8}px`;
-        img.style.zIndex = String(i + 1);
+        img.style.zIndex = String(cards.length - i);
         this.wasteFanEl.appendChild(img);
       });
     }
