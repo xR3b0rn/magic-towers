@@ -16,9 +16,8 @@
   const TOWER_BONUS = 100;
   const BOARD_BONUS = 250;
 
-  // Every COMBO_INTERVAL-th card in an unbroken streak auto-reveals a free
-  // bonus card from the stock into the waste pile, like the original game.
-  const COMBO_INTERVAL = 3;
+  // Combo-bonus/active-row rules (COMBO_INTERVAL, MAX_WASTE_ROW) live in
+  // engine.js so the solver simulates them identically.
   const BONUS_SCORE = 5;
 
   const BOARD_SIZE = Engine.TOPOLOGY.length; // 28
@@ -53,8 +52,7 @@
       this.streakEl = el.querySelector("#streak");
       this.stockImgEl = el.querySelector("#stock-img");
       this.stockCountEl = el.querySelector("#stock-count");
-      this.wasteImgEl = el.querySelector("#waste-img");
-      this.wasteWrapEl = el.querySelector("#waste-img").closest(".pile-card-wrap");
+      this.wasteFanEl = el.querySelector("#waste-fan");
       this.overlayEl = el.querySelector("#overlay");
       this.overlayTitleEl = el.querySelector("#overlay-title");
       this.overlayScoreEl = el.querySelector("#overlay-score");
@@ -140,7 +138,7 @@
       // the solver/history — the opposite order from this.stock.pop().
       this.stockSequence = this.stock.slice().reverse();
       this.stockConsumed = 1;
-      this.waste = this.stock.pop();
+      this.activeCards = [this.stock.pop()];
 
       this.score = 0;
       this.streak = 0;
@@ -177,7 +175,7 @@
         missed: !!missed,
         cleared: this.computeClearedMask(),
         stockPtr: this.stockConsumed,
-        waste: this.waste,
+        wasteRow: this.activeCards.slice(),
         score: this.score,
         streak: this.streak,
       });
@@ -237,8 +235,17 @@
         : "";
       this.stockImgEl.style.visibility = this.stock.length ? "visible" : "hidden";
       this.stockCountEl.textContent = String(this.stock.length);
-      this.wasteImgEl.src = this.waste ? Engine.assetName(this.waste) : "";
-      this.wasteImgEl.alt = this.waste ? `${Engine.rankLabel(this.waste.rank)} of ${this.waste.suit}` : "";
+
+      this.wasteFanEl.innerHTML = "";
+      this.activeCards.forEach((card, i) => {
+        const img = document.createElement("img");
+        img.src = Engine.assetName(card);
+        img.alt = `${Engine.rankLabel(card.rank)} of ${card.suit}`;
+        img.style.left = `${i * 8}px`;
+        img.style.top = `${i * 8}px`;
+        img.style.zIndex = String(i + 1);
+        this.wasteFanEl.appendChild(img);
+      });
     }
 
     renderStats() {
@@ -260,7 +267,7 @@
       const slot = this.board.find((s) => s.id === slotId);
       if (!slot || !this.isExposed(slot)) return;
 
-      if (!Engine.isNeighbor(slot.card, this.waste)) {
+      if (!Engine.matchesWasteRow(slot.card, this.activeCards)) {
         this.streak = 0;
         this.score = Math.max(0, this.score - WRONG_MOVE_PENALTY);
         this.flashInvalid(slotId);
@@ -268,7 +275,7 @@
         return;
       }
 
-      this.waste = slot.card;
+      this.activeCards = Engine.pushWasteRow(this.activeCards, slot.card);
       slot.cleared = true;
       this.streak += 1;
       this.longestStreak = Math.max(this.longestStreak, this.streak);
@@ -288,10 +295,10 @@
 
     maybeTriggerComboBonus() {
       if (this.status !== "playing") return;
-      if (this.streak === 0 || this.streak % COMBO_INTERVAL !== 0) return;
+      if (this.streak === 0 || this.streak % Engine.COMBO_INTERVAL !== 0) return;
       if (this.stock.length === 0) return;
 
-      this.waste = this.stock.pop();
+      this.activeCards = Engine.pushWasteRow(this.activeCards, this.stock.pop());
       this.stockConsumed += 1;
       this.score += BONUS_SCORE;
       this.pushHistory("bonus", null, false);
@@ -309,9 +316,11 @@
     }
 
     flashBonus() {
-      if (!this.wasteWrapEl) return;
-      this.wasteWrapEl.classList.add("bonus-flash");
-      setTimeout(() => this.wasteWrapEl.classList.remove("bonus-flash"), 500);
+      const imgs = this.wasteFanEl.querySelectorAll("img");
+      const last = imgs[imgs.length - 1];
+      if (!last) return;
+      last.classList.add("bonus-flash");
+      setTimeout(() => last.classList.remove("bonus-flash"), 500);
     }
 
     checkTowers() {
@@ -330,7 +339,7 @@
       const missed = this.hasPlayableMove();
       if (missed) this.missedMoves += 1;
 
-      this.waste = this.stock.pop();
+      this.activeCards = [this.stock.pop()];
       this.stockConsumed += 1;
       this.streak = 0;
       this.pushHistory("draw", null, missed);
@@ -340,7 +349,7 @@
     }
 
     hasPlayableMove() {
-      return this.board.some((slot) => this.isExposed(slot) && Engine.isNeighbor(slot.card, this.waste));
+      return this.board.some((slot) => this.isExposed(slot) && Engine.matchesWasteRow(slot.card, this.activeCards));
     }
 
     checkEnd() {
@@ -403,7 +412,7 @@
       const results = new Array(this.history.length);
       for (let i = this.history.length - 1; i >= 0; i--) {
         const entry = this.history[i];
-        const state = { cleared: entry.cleared, stockPtr: entry.stockPtr, waste: entry.waste };
+        const state = { cleared: entry.cleared, stockPtr: entry.stockPtr, wasteRow: entry.wasteRow, streak: entry.streak };
         results[i] = Engine.solveFrom(state, this.boardCardsFixed, this.stockSequence, undefined, memo);
       }
       this.analysisResults = results;

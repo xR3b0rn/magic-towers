@@ -112,7 +112,20 @@ footer {
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
   display: block;
 }
-.pile-card-wrap.bonus-flash img {
+.waste-fan {
+  position: relative;
+  width: 66px;
+  height: 94px;
+}
+.waste-fan img {
+  position: absolute;
+  width: 50px;
+  aspect-ratio: 54 / 76;
+  border-radius: 10%;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+  display: block;
+}
+.waste-fan img.bonus-flash {
   box-shadow: 0 0 0 3px var(--accent), 0 0 16px 4px rgba(245,200,75,0.8);
 }
 .stock-count {

@@ -100,6 +100,30 @@ window.Engine = (function () {
     return diff === 1 || diff === 12;
   }
 
+  // Every COMBO_INTERVAL-th card in an unbroken play streak auto-reveals a
+  // free bonus card from the stock into the active row. The active row
+  // ("waste row") holds up to MAX_WASTE_ROW cards (oldest first); any of
+  // them may be matched against, and pushing past the limit drops the
+  // oldest. A manual draw from the stock instead resets the row to just
+  // the newly drawn card. These constants and helpers are shared between
+  // the live game (app.js) and the solver below so both simulate identical
+  // rules.
+  const COMBO_INTERVAL = 3;
+  const MAX_WASTE_ROW = 3;
+
+  function pushWasteRow(row, card) {
+    const next = row.concat([card]);
+    if (next.length > MAX_WASTE_ROW) next.shift();
+    return next;
+  }
+
+  function matchesWasteRow(card, row) {
+    for (let i = 0; i < row.length; i++) {
+      if (isNeighbor(card, row[i])) return true;
+    }
+    return false;
+  }
+
   function isExposed(state, idx) {
     if (state.cleared & (1 << idx)) return false;
     return (state.cleared & DEP_MASK[idx]) === DEP_MASK[idx];
@@ -107,10 +131,11 @@ window.Engine = (function () {
 
   // boardCards: array of 28 card objects, parallel to TOPOLOGY (slot i -> card).
   // stockSeq: array of remaining stock cards, in draw order (index 0 drawn first).
+  // state: { cleared, stockPtr, wasteRow, streak }
   function legalMoves(state, boardCards, stockSeq) {
     const moves = [];
     for (let i = 0; i < TOPOLOGY.length; i++) {
-      if (isExposed(state, i) && isNeighbor(boardCards[i], state.waste)) {
+      if (isExposed(state, i) && matchesWasteRow(boardCards[i], state.wasteRow)) {
         moves.push({ type: "play", idx: i });
       }
     }
@@ -120,16 +145,25 @@ window.Engine = (function () {
 
   function applyMove(state, move, boardCards, stockSeq) {
     if (move.type === "play") {
+      let wasteRow = pushWasteRow(state.wasteRow, boardCards[move.idx]);
+      const streak = state.streak + 1;
+      let stockPtr = state.stockPtr;
+      if (streak % COMBO_INTERVAL === 0 && stockPtr < stockSeq.length) {
+        wasteRow = pushWasteRow(wasteRow, stockSeq[stockPtr]);
+        stockPtr += 1;
+      }
       return {
         cleared: state.cleared | (1 << move.idx),
-        stockPtr: state.stockPtr,
-        waste: boardCards[move.idx],
+        stockPtr,
+        wasteRow,
+        streak,
       };
     }
     return {
       cleared: state.cleared,
       stockPtr: state.stockPtr + 1,
-      waste: stockSeq[state.stockPtr],
+      wasteRow: [stockSeq[state.stockPtr]],
+      streak: 0,
     };
   }
 
@@ -148,7 +182,7 @@ window.Engine = (function () {
 
     function rec(s) {
       if (isWin(s)) return { solvable: true, move: null };
-      const key = s.cleared + "_" + s.stockPtr + "_" + s.waste.rank;
+      const key = s.cleared + "_" + s.stockPtr + "_" + s.streak + "_" + s.wasteRow.map((c) => c.rank).join(",");
       const cached = memo.get(key);
       if (cached) return cached;
       if (nodes++ > budget) return { solvable: "unknown", move: null };
@@ -182,6 +216,7 @@ window.Engine = (function () {
   return {
     SUITS, RANK_LABEL, TOPOLOGY, SLOT_INDEX, DEP_MASK, FULL_MASK,
     LEFT_TOWER, MIDDLE_TOWER, RIGHT_TOWER, COLUMN, NUM_COLS, MAX_LEVEL,
+    COMBO_INTERVAL, MAX_WASTE_ROW, pushWasteRow, matchesWasteRow,
     positionFor, freshDeck, rankLabel, assetName, isNeighbor,
     isExposed, legalMoves, applyMove, isWin, solveFrom,
   };
