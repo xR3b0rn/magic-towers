@@ -342,17 +342,32 @@
       const ghost = document.createElement("img");
       ghost.src = imgSrc;
       ghost.className = "flying-card";
-      ghost.style.left = fromRect.left + "px";
-      ghost.style.top = fromRect.top + "px";
-      ghost.style.width = fromRect.width + "px";
-      ghost.style.height = fromRect.height + "px";
+
+      // Position/size are set once to the final (destination) geometry and
+      // never touched again — only `transform` animates, which the browser
+      // can run on the compositor without re-running layout every frame.
+      // Animating left/top/width/height instead (the previous approach)
+      // forces a layout pass per frame, which is what made it stutter.
+      ghost.style.left = toRect.left + "px";
+      ghost.style.top = toRect.top + "px";
+      ghost.style.width = toRect.width + "px";
+      ghost.style.height = toRect.height + "px";
+
+      const dx = fromRect.left - toRect.left;
+      const dy = fromRect.top - toRect.top;
+      const sx = fromRect.width / toRect.width;
+      const sy = fromRect.height / toRect.height;
+      ghost.style.transformOrigin = "top left";
+      ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+
       document.body.appendChild(ghost);
-      ghost.getBoundingClientRect(); // force layout before animating
+      // Two rAFs: the first lets the browser paint the start transform above;
+      // only then do we change it, so the transition has a real start frame
+      // to animate from instead of possibly collapsing start+end into one.
       requestAnimationFrame(() => {
-        ghost.style.left = toRect.left + "px";
-        ghost.style.top = toRect.top + "px";
-        ghost.style.width = toRect.width + "px";
-        ghost.style.height = toRect.height + "px";
+        requestAnimationFrame(() => {
+          ghost.style.transform = "translate(0, 0) scale(1, 1)";
+        });
       });
       setTimeout(() => ghost.remove(), 350);
     }
