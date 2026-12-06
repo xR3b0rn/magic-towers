@@ -442,11 +442,12 @@
       }
     }
 
-    // A short-lived sparkling diamond burst right where the tower's last
-    // card lay, so the tower bonus that just landed (TOWER_BONUS) is
-    // actually visible instead of only showing up as a jump in the score
-    // number. A handful of small sparkle particles fly outward from the
-    // main diamond for a glittering effect.
+    // A sparkling diamond right where the tower's last card lay, so the
+    // tower bonus that just landed (TOWER_BONUS) is actually visible
+    // instead of only showing up as a jump in the score number. It pops
+    // in with a burst of sparkle particles, then settles into a gentle,
+    // permanent glitter loop — it stays on the board for the rest of the
+    // game as a lasting marker of the cleared tower.
     celebrateTower(slotId) {
       const pos = Engine.positionFor(slotId);
       const div = document.createElement("div");
@@ -455,7 +456,7 @@
       div.style.top = pos.y + "%";
       div.textContent = "💎";
       this.boardEl.appendChild(div);
-      setTimeout(() => div.remove(), 900);
+      setTimeout(() => div.classList.add("tower-celebration-idle"), 900);
 
       const sparkleCount = 6;
       for (let i = 0; i < sparkleCount; i++) {
@@ -607,15 +608,17 @@
       this.analysisAccuracy = decidable > 0 ? Math.round(((decidable - mistakes) / decidable) * 100) : 100;
 
       // Missed moves (drew from stock despite a legal play existing) are
-      // worth jumping to as well as real mistakes — both are places the
-      // player's analysis benefits from reviewing. Keep a merged, sorted
-      // list for the mistake-jump navigation buttons.
+      // worth jumping to as well as real mistakes and inefficient moves —
+      // every kind of tick mark shown on the timeline should be a jump
+      // target for the "previous/next issue" buttons, otherwise a game
+      // whose only tick marks happen to be "slower" ones would make the
+      // buttons feel stuck on a single spot.
       const missedIndices = [];
       for (let i = 1; i < this.history.length; i++) {
         if (this.history[i].missed) missedIndices.push(i);
       }
       this.missedIndices = missedIndices;
-      this.reviewIndices = [...new Set([...mistakeIndices, ...missedIndices])].sort((a, b) => a - b);
+      this.reviewIndices = [...new Set([...mistakeIndices, ...inefficientIndices, ...missedIndices])].sort((a, b) => a - b);
 
       // Average thinking time per player decision (play/draw), excluding
       // automatic bonus reveals — same exclusion as the mistake count above.

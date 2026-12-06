@@ -96,7 +96,25 @@ header {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-15deg); }
   30% { opacity: 1; transform: translate(-50%, -50%) scale(1.3) rotate(5deg); }
   70% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(0deg); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) rotate(0deg); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+}
+
+/* Takes over from .tower-celebration's one-shot pop-in once it finishes,
+   so the diamond keeps glittering in place for as long as the game lasts
+   instead of fading away. Same specificity as .tower-celebration, declared
+   later, so it wins the conflicting `animation` property. */
+.tower-celebration-idle {
+  animation: tower-glitter 1.8s ease-in-out infinite;
+}
+@keyframes tower-glitter {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1) rotate(-4deg);
+    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.15) rotate(4deg);
+    filter: drop-shadow(0 0 10px rgba(180, 220, 255, 0.9));
+  }
 }
 
 .tower-sparkle {
@@ -148,7 +166,7 @@ footer {
   gap: 4px;
 }
 .waste-fan img {
-  width: 30px;
+  width: 46px;
   aspect-ratio: 54 / 76;
   border-radius: 10%;
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
