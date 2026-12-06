@@ -277,6 +277,9 @@
         return;
       }
 
+      const boardDiv = this.boardEl.querySelector(`[data-id="${slotId}"]`);
+      const fromRect = boardDiv ? boardDiv.getBoundingClientRect() : null;
+
       this.activeCard = slot.card;
       slot.cleared = true;
       this.streak += 1;
@@ -289,6 +292,7 @@
       this.renderPiles();
       this.renderStats();
       this.refreshBoardState();
+      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(slot.card));
 
       if (!this.checkEnd()) {
         this.maybeTriggerComboBonus();
@@ -300,13 +304,17 @@
       if (this.streak === 0 || this.streak % Engine.COMBO_INTERVAL !== 0) return;
       if (this.stock.length === 0) return;
 
-      this.bonusCards = Engine.pushBonus(this.bonusCards, this.stock.pop());
+      const fromRect = this.stockImgEl.getBoundingClientRect();
+      const bonusCard = this.stock.pop();
+      this.bonusCards = Engine.pushBonus(this.bonusCards, bonusCard);
       this.stockConsumed += 1;
       this.score += BONUS_SCORE;
       this.pushHistory("bonus", null, false);
       this.renderPiles();
       this.renderStats();
       this.flashBonus();
+      const fan = this.wasteFanEl.children;
+      this.flyToActive(fromRect, fan[fan.length - 1], Engine.assetName(bonusCard));
       this.checkEnd();
     }
 
@@ -325,6 +333,30 @@
       setTimeout(() => last.classList.remove("bonus-flash"), 500);
     }
 
+    // Animates a short-lived clone from `fromRect` to `destEl`'s current
+    // position — purely cosmetic, the real DOM is already in its final
+    // state underneath by the time this is called.
+    flyToActive(fromRect, destEl, imgSrc) {
+      if (!fromRect || !destEl) return;
+      const toRect = destEl.getBoundingClientRect();
+      const ghost = document.createElement("img");
+      ghost.src = imgSrc;
+      ghost.className = "flying-card";
+      ghost.style.left = fromRect.left + "px";
+      ghost.style.top = fromRect.top + "px";
+      ghost.style.width = fromRect.width + "px";
+      ghost.style.height = fromRect.height + "px";
+      document.body.appendChild(ghost);
+      ghost.getBoundingClientRect(); // force layout before animating
+      requestAnimationFrame(() => {
+        ghost.style.left = toRect.left + "px";
+        ghost.style.top = toRect.top + "px";
+        ghost.style.width = toRect.width + "px";
+        ghost.style.height = toRect.height + "px";
+      });
+      setTimeout(() => ghost.remove(), 350);
+    }
+
     checkTowers() {
       const groups = { left: Engine.LEFT_TOWER, middle: Engine.MIDDLE_TOWER, right: Engine.RIGHT_TOWER };
       for (const [name, idxs] of Object.entries(groups)) {
@@ -341,6 +373,7 @@
       const missed = this.hasPlayableMove();
       if (missed) this.missedMoves += 1;
 
+      const fromRect = this.stockImgEl.getBoundingClientRect();
       this.activeCard = this.stock.pop();
       this.bonusCards = [];
       this.stockConsumed += 1;
@@ -348,6 +381,7 @@
       this.pushHistory("draw", null, missed);
       this.renderPiles();
       this.renderStats();
+      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(this.activeCard));
       this.checkEnd();
     }
 

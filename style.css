@@ -112,14 +112,15 @@ footer {
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
   display: block;
 }
+/* Active cards sit side by side, never overlapping, so every one of the
+   (up to 3) open cards stays fully readable. */
 .waste-fan {
-  position: relative;
-  width: 66px;
-  height: 94px;
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
 }
 .waste-fan img {
-  position: absolute;
-  width: 50px;
+  width: 30px;
   aspect-ratio: 54 / 76;
   border-radius: 10%;
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
@@ -127,6 +128,21 @@ footer {
 }
 .waste-fan img.bonus-flash {
   box-shadow: 0 0 0 3px var(--accent), 0 0 16px 4px rgba(245,200,75,0.8);
+}
+
+/* A short-lived clone animated from a card's origin to its destination,
+   giving the illusion of cards flying across the board like the original
+   arcade cabinet. Purely cosmetic — game state updates immediately and
+   this just flies in on top of the already-settled result. */
+.flying-card {
+  position: fixed;
+  border-radius: 10%;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+  pointer-events: none;
+  z-index: 999;
+  transition: left 0.32s cubic-bezier(.3,.6,.4,1), top 0.32s cubic-bezier(.3,.6,.4,1),
+    width 0.32s cubic-bezier(.3,.6,.4,1), height 0.32s cubic-bezier(.3,.6,.4,1),
+    transform 0.32s cubic-bezier(.3,.6,.4,1);
 }
 .stock-count {
   position: absolute;
@@ -471,7 +487,7 @@ footer {
     justify-content: center;
     gap: 18px;
     padding: 8px 10px 8px;
-    width: 92px;
+    width: 112px;
   }
   .install-hint {
     left: calc(6px + env(safe-area-inset-left));
