@@ -329,7 +329,7 @@
       this.renderPiles();
       this.renderStats();
       this.refreshBoardState();
-      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(slot.card));
+      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(slot.card), "active");
 
       if (!this.checkEnd()) {
         this.maybeTriggerComboBonus();
@@ -353,7 +353,7 @@
       this.refreshBoardState();
       this.flashBonus();
       const fan = this.wasteFanEl.children;
-      this.flyToActive(fromRect, fan[fan.length - 1], Engine.assetName(bonusCard));
+      this.flyToActive(fromRect, fan[fan.length - 1], Engine.assetName(bonusCard), "bonus");
       this.checkEnd();
     }
 
@@ -375,12 +375,24 @@
     // Animates a short-lived clone from `fromRect` to `destEl`'s current
     // position — purely cosmetic, the real DOM is already in its final
     // state underneath by the time this is called.
-    flyToActive(fromRect, destEl, imgSrc) {
+    // `channel` identifies the destination slot (e.g. "active" — every play
+    // lands there). Fast consecutive moves can start a new flight before the
+    // previous one targeting the same slot has finished its ~350ms life;
+    // without canceling it, the stale ghost — showing whatever card was
+    // current when IT started — camps on top of the real, already-updated
+    // card underneath until its own timeout finally removes it. Only one
+    // ghost per channel is allowed to be in flight at a time.
+    flyToActive(fromRect, destEl, imgSrc, channel) {
       if (!fromRect || !destEl) return;
+      this._flightGhosts = this._flightGhosts || {};
+      if (channel && this._flightGhosts[channel]) {
+        this._flightGhosts[channel].remove();
+      }
       const toRect = destEl.getBoundingClientRect();
       const ghost = document.createElement("img");
       ghost.src = imgSrc;
       ghost.className = "flying-card";
+      if (channel) this._flightGhosts[channel] = ghost;
 
       // Position/size are set once to the final (destination) geometry and
       // never touched again — only `transform` animates, which the browser
@@ -408,7 +420,10 @@
           ghost.style.transform = "translate(0, 0) scale(1, 1)";
         });
       });
-      setTimeout(() => ghost.remove(), 350);
+      setTimeout(() => {
+        ghost.remove();
+        if (channel && this._flightGhosts[channel] === ghost) delete this._flightGhosts[channel];
+      }, 350);
     }
 
     checkTowers() {
@@ -452,7 +467,7 @@
       this.renderPiles();
       this.renderStats();
       this.refreshBoardState();
-      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(this.activeCard));
+      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(this.activeCard), "active");
       this.checkEnd();
     }
 
