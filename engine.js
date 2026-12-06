@@ -175,19 +175,24 @@ window.Engine = (function () {
 
   function isWin(state) { return state.cleared === FULL_MASK; }
 
-  // Memoized DFS: is this state winnable, and if so, a move that keeps it so?
+  // Memoized DFS: is this state winnable, and if so, the move that wins in
+  // the fewest remaining moves (movesToWin), plus that minimum itself?
   // Monotonic state (cleared only grows, stockPtr only grows) makes this a DAG,
   // so memoization is sound. Bails out past `budget` explored nodes with
   // solvable: 'unknown' rather than running unbounded. Pass `sharedMemo` to
   // reuse cached results across multiple solveFrom calls on the same deal
-  // (e.g. solving every step of a game's history).
+  // (e.g. solving every step of a game's history). Finding the minimum
+  // (rather than just any winning move) means every branch has to be
+  // explored instead of stopping at the first win found — this is what lets
+  // the analysis tell "still winnable, but you took the slow way" apart
+  // from "still winnable, optimally".
   function solveFrom(state, boardCards, stockSeq, budget, sharedMemo) {
     budget = budget || 150000;
     const memo = sharedMemo || new Map();
     let nodes = 0;
 
     function rec(s) {
-      if (isWin(s)) return { solvable: true, move: null };
+      if (isWin(s)) return { solvable: true, move: null, movesToWin: 0 };
       const key = s.cleared + "_" + s.stockPtr + "_" + s.streak + "_" + s.active.rank + "_" + s.bonus.map((c) => c.rank).join(",");
       const cached = memo.get(key);
       if (cached) return cached;
@@ -199,18 +204,22 @@ window.Engine = (function () {
         memo.set(key, res);
         return res;
       }
+      let bestMove = null;
+      let bestMovesToWin = Infinity;
       let sawUnknown = false;
       for (const mv of moves) {
         const next = applyMove(s, mv, boardCards, stockSeq);
         const res = rec(next);
-        if (res.solvable === true) {
-          const out = { solvable: true, move: mv };
-          memo.set(key, out);
-          return out;
+        if (res.solvable === true && res.movesToWin + 1 < bestMovesToWin) {
+          bestMovesToWin = res.movesToWin + 1;
+          bestMove = mv;
+        } else if (res.solvable === "unknown") {
+          sawUnknown = true;
         }
-        if (res.solvable === "unknown") sawUnknown = true;
       }
-      const out = { solvable: sawUnknown ? "unknown" : false, move: null };
+      const out = bestMove
+        ? { solvable: true, move: bestMove, movesToWin: bestMovesToWin }
+        : { solvable: sawUnknown ? "unknown" : false, move: null };
       memo.set(key, out);
       return out;
     }

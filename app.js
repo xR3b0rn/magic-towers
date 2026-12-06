@@ -493,6 +493,7 @@
       this.anTotalMovesEl = el.querySelector("#an-total-moves");
       this.anMissedEl = el.querySelector("#an-missed");
       this.anMistakesEl = el.querySelector("#an-mistakes");
+      this.anInefficientEl = el.querySelector("#an-inefficient");
       this.anAccuracyEl = el.querySelector("#an-accuracy");
       this.anAvgTimeEl = el.querySelector("#an-avg-time");
       this.anComboEl = el.querySelector("#an-combo");
@@ -538,19 +539,35 @@
       // Combo-bonus reveals are automatic, not a player decision, so they're
       // excluded from the mistake count even if they happen to end the
       // winning line — there was nothing to choose there.
+      // A move can also stay winnable but no longer be the fastest way to
+      // win — distinct from a real mistake (which loses winnability
+      // outright). Flag those too, using the solver's movesToWin: taking a
+      // move that doesn't shave exactly one move off the optimal remaining
+      // count means a faster line existed.
       let mistakes = 0;
+      let inefficient = 0;
       let decidable = 0;
       const mistakeIndices = [];
+      const inefficientIndices = [];
       for (let i = 1; i < results.length; i++) {
         if (this.history[i].action === "bonus") continue;
         decidable++;
-        if (results[i - 1].solvable === true && results[i].solvable === false) {
+        const prev = results[i - 1];
+        const cur = results[i];
+        if (prev.solvable === true && cur.solvable === false) {
           mistakes++;
           mistakeIndices.push(i);
+        } else if (prev.solvable === true && cur.solvable === true) {
+          if (cur.movesToWin > prev.movesToWin - 1) {
+            inefficient++;
+            inefficientIndices.push(i);
+          }
         }
       }
       this.analysisMistakes = mistakes;
       this.mistakeIndices = mistakeIndices;
+      this.analysisInefficient = inefficient;
+      this.inefficientIndices = inefficientIndices;
       this.analysisAccuracy = decidable > 0 ? Math.round(((decidable - mistakes) / decidable) * 100) : 100;
 
       // Average thinking time per player decision (play/draw), excluding
@@ -569,6 +586,12 @@
       this.anMistakeMarksEl.innerHTML = "";
       const last = this.history.length - 1;
       if (last <= 0) return;
+      for (const idx of this.inefficientIndices) {
+        const mark = document.createElement("div");
+        mark.className = "mark mark-inefficient";
+        mark.style.left = (idx / last) * 100 + "%";
+        this.anMistakeMarksEl.appendChild(mark);
+      }
       for (const idx of this.mistakeIndices) {
         const mark = document.createElement("div");
         mark.className = "mark";
@@ -594,6 +617,7 @@
       setTimeout(() => {
         this.computeAnalysis();
         this.anMistakesEl.textContent = String(this.analysisMistakes);
+        this.anInefficientEl.textContent = String(this.analysisInefficient);
         this.anAccuracyEl.textContent = this.analysisAccuracy + "%";
         this.anAvgTimeEl.textContent = this.analysisAvgSeconds.toFixed(1) + "s";
         this.renderMistakeMarks();
@@ -676,8 +700,22 @@
         this.anVerdictTextEl.textContent = "➖ Position war bereits nicht mehr gewinnbar";
         this.anVerdictTextEl.classList.add("neutral");
       } else if (result.solvable === true) {
-        this.anVerdictTextEl.textContent = "✅ Gewinnchance erhalten";
-        this.anVerdictTextEl.classList.add("good");
+        const extraMoves = prevResult.movesToWin - 1 >= 0 ? result.movesToWin - (prevResult.movesToWin - 1) : 0;
+        if (extraMoves > 0) {
+          this.anVerdictTextEl.textContent = `🐢 Gewinnchance erhalten, aber langsamer als nötig (${extraMoves} Zug${extraMoves === 1 ? "" : "e"} mehr als der schnellste Weg)`;
+          this.anVerdictTextEl.classList.add("slow");
+          const betterMove = prevResult.move;
+          if (betterMove && betterMove.type === "play") {
+            const card = this.boardCardsFixed[betterMove.idx];
+            this.anBetterTextEl.textContent =
+              `💡 Schneller gewesen wäre: ${Engine.TOPOLOGY[betterMove.idx].id} (${cardLabel(card)}) spielen`;
+          } else if (betterMove) {
+            this.anBetterTextEl.textContent = "💡 Schneller gewesen wäre: vom Stapel ziehen";
+          }
+        } else {
+          this.anVerdictTextEl.textContent = "✅ Gewinnchance erhalten (optimal)";
+          this.anVerdictTextEl.classList.add("good");
+        }
       } else if (result.solvable === false) {
         this.anVerdictTextEl.textContent = "❌ Fehler – Gewinnchance verspielt";
         this.anVerdictTextEl.classList.add("bad");

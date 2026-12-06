@@ -302,6 +302,7 @@ footer {
 #an-verdict-text.good { color: #4caf50; }
 #an-verdict-text.bad { color: var(--danger); }
 #an-verdict-text.neutral { color: rgba(255,255,255,0.5); }
+#an-verdict-text.slow { color: #f5a24b; }
 #an-better-text { margin: 0 0 4px; min-height: 16px; font-size: 13px; font-weight: 600; color: #4ea8ff; }
 #an-solver-text { margin: 0; min-height: 20px; font-size: 14px; color: var(--accent); }
 
@@ -351,6 +352,11 @@ footer {
   background: var(--danger);
   border-radius: 2px;
   transform: translateX(-50%);
+}
+#an-mistake-marks .mark-inefficient {
+  background: #f5a24b;
+  height: 10px;
+  top: -3px;
 }
 
 .mistake-nav {
