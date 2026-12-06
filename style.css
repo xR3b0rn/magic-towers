@@ -172,6 +172,80 @@ footer {
 }
 .overlay-card button:active { opacity: 0.8; }
 
+#setup {
+  position: fixed;
+  inset: 0;
+  background: rgba(5,7,12,0.92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 20;
+  overflow-y: auto;
+}
+#setup.hidden { display: none; }
+
+.setup-card {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  padding: 24px 26px;
+  max-width: 360px;
+  width: 100%;
+}
+.setup-card h1 {
+  font-size: 22px;
+  margin: 0 0 18px;
+  text-align: center;
+}
+
+.setup-group { margin-bottom: 16px; }
+.setup-label {
+  display: block;
+  font-size: 12px;
+  color: rgba(255,255,255,0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.14);
+  color: rgba(255,255,255,0.85);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.chip.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1400;
+}
+.chip:active { opacity: 0.8; }
+
+#setup-start {
+  width: 100%;
+  margin-top: 6px;
+  background: var(--accent);
+  color: #1a1400;
+  border: none;
+  font-size: 17px;
+  font-weight: 700;
+  padding: 14px 0;
+  border-radius: 999px;
+}
+#setup-start:active { opacity: 0.85; }
+
+@media (orientation: landscape) and (max-height: 420px) {
+  .setup-card { padding: 16px 20px; }
+  .setup-card h1 { font-size: 18px; margin-bottom: 10px; }
+  .setup-group { margin-bottom: 10px; }
+}
+
 .install-hint {
   pointer-events: none;
   position: fixed;

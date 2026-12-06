@@ -68,12 +68,42 @@
     return { x, y, level: slot.level };
   }
 
-  const TIME_LIMIT = 120;
   const WRONG_MOVE_PENALTY = 25;
   const CARD_SCORE = 10;
   const PEAK_BONUS = 15;
   const TOWER_BONUS = 100;
   const BOARD_BONUS = 250;
+
+  const BOARD_SIZE = TOPOLOGY.length; // 28
+  const DECK_SIZE = 52;
+  const MAX_LEVEL = Math.max(...TOPOLOGY.map((s) => s.level));
+
+  const TIME_OPTIONS = [
+    { value: 60, label: "60s" },
+    { value: 90, label: "90s" },
+    { value: 120, label: "120s" },
+    { value: 180, label: "180s" },
+    { value: null, label: "∞" },
+  ];
+  // "Stock size" = how many of the (52 - board) leftover cards are actually
+  // used this round (as the starting waste card plus the drawable stock).
+  // Picking fewer means some cards are shuffled out of play entirely, so
+  // there are fewer redraws available — a difficulty knob.
+  const STOCK_OPTIONS = [
+    { value: 12, label: "12 (schwer)" },
+    { value: 18, label: "18" },
+    { value: DECK_SIZE - BOARD_SIZE, label: `${DECK_SIZE - BOARD_SIZE} (voll)` },
+  ];
+  const PREVIEW_OPTIONS = [
+    { value: false, label: "Verdeckt" },
+    { value: true, label: "Offen" },
+  ];
+
+  const DEFAULT_SETTINGS = {
+    timeLimit: 120,
+    stockSize: DECK_SIZE - BOARD_SIZE,
+    preview: false,
+  };
 
   function freshDeck() {
     const deck = [];
@@ -113,12 +143,47 @@
       this.overlayEl = el.querySelector("#overlay");
       this.overlayTitleEl = el.querySelector("#overlay-title");
       this.overlayScoreEl = el.querySelector("#overlay-score");
+      this.setupEl = el.querySelector("#setup");
+
+      this.settings = { ...DEFAULT_SETTINGS };
 
       el.querySelector("#stock-pile").addEventListener("click", () => this.drawFromStock());
-      el.querySelector("#restart-btn").addEventListener("click", () => this.start());
-      el.querySelector("#overlay-restart").addEventListener("click", () => this.start());
+      el.querySelector("#restart-btn").addEventListener("click", () => this.openSetup());
+      el.querySelector("#overlay-restart").addEventListener("click", () => this.openSetup());
+      el.querySelector("#setup-start").addEventListener("click", () => {
+        this.setupEl.classList.add("hidden");
+        this.start();
+      });
 
-      this.start();
+      this.buildSetupChips("#setup-time", TIME_OPTIONS, "timeLimit");
+      this.buildSetupChips("#setup-stock", STOCK_OPTIONS, "stockSize");
+      this.buildSetupChips("#setup-preview", PREVIEW_OPTIONS, "preview");
+
+      this.overlayEl.classList.add("hidden");
+    }
+
+    buildSetupChips(selector, options, key) {
+      const row = this.root.querySelector(selector);
+      row.innerHTML = "";
+      for (const opt of options) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip";
+        btn.textContent = opt.label;
+        btn.classList.toggle("selected", this.settings[key] === opt.value);
+        btn.addEventListener("click", () => {
+          this.settings[key] = opt.value;
+          [...row.children].forEach((c) => c.classList.remove("selected"));
+          btn.classList.add("selected");
+        });
+        row.appendChild(btn);
+      }
+    }
+
+    openSetup() {
+      clearInterval(this.timerHandle);
+      this.setupEl.classList.remove("hidden");
+      this.overlayEl.classList.add("hidden");
     }
 
     start() {
@@ -129,11 +194,14 @@
         card: deck.pop(),
         cleared: false,
       }));
-      this.stock = deck;
+      // Only `stockSize` of the leftover cards are actually used; the rest
+      // (if stockSize is less than the full leftover) are left out of play.
+      this.stock = deck.slice(0, this.settings.stockSize);
       this.waste = this.stock.pop();
       this.score = 0;
       this.streak = 0;
-      this.secondsLeft = TIME_LIMIT;
+      this.timeLimit = this.settings.timeLimit;
+      this.secondsLeft = this.timeLimit;
       this.status = "playing";
       this.towerDone = { left: false, middle: false, right: false };
 
@@ -146,7 +214,7 @@
     }
 
     tick() {
-      if (this.status !== "playing") return;
+      if (this.status !== "playing" || this.timeLimit === null) return;
       this.secondsLeft -= 1;
       if (this.secondsLeft <= 0) {
         this.secondsLeft = 0;
@@ -170,7 +238,7 @@
         div.className = "card";
         div.style.left = pos.x + "%";
         div.style.top = pos.y + "%";
-        div.style.zIndex = String(pos.level + 1);
+        div.style.zIndex = String(MAX_LEVEL - pos.level + 1);
         div.dataset.id = slot.id;
         const img = document.createElement("img");
         img.src = slot.cleared ? "" : assetName(slot.card);
@@ -192,7 +260,11 @@
     }
 
     renderPiles() {
-      this.stockImgEl.src = this.stock.length ? "cards/card_back.png" : "";
+      const topStockCard = this.stock[this.stock.length - 1];
+      const showFaceUp = this.settings.preview && topStockCard;
+      this.stockImgEl.src = this.stock.length
+        ? (showFaceUp ? assetName(topStockCard) : "cards/card_back.png")
+        : "";
       this.stockImgEl.style.visibility = this.stock.length ? "visible" : "hidden";
       this.stockCountEl.textContent = String(this.stock.length);
       this.wasteImgEl.src = this.waste ? assetName(this.waste) : "";
@@ -202,10 +274,15 @@
     renderStats() {
       this.scoreEl.textContent = String(this.score);
       this.streakEl.textContent = this.streak > 0 ? `Streak x${this.streak}` : "";
-      const m = Math.floor(this.secondsLeft / 60);
-      const s = this.secondsLeft % 60;
-      this.timeEl.textContent = `${m}:${s.toString().padStart(2, "0")}`;
-      this.timeEl.classList.toggle("low", this.secondsLeft <= 15);
+      if (this.timeLimit === null) {
+        this.timeEl.textContent = "∞";
+        this.timeEl.classList.remove("low");
+      } else {
+        const m = Math.floor(this.secondsLeft / 60);
+        const s = this.secondsLeft % 60;
+        this.timeEl.textContent = `${m}:${s.toString().padStart(2, "0")}`;
+        this.timeEl.classList.toggle("low", this.secondsLeft <= 15);
+      }
     }
 
     play(slotId) {
