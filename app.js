@@ -321,21 +321,24 @@
       const boardDiv = this.boardEl.querySelector(`[data-id="${slotId}"]`);
       const fromRect = boardDiv ? boardDiv.getBoundingClientRect() : null;
 
-      // The played card always ends up as the new active (leftmost) card,
-      // no matter which waste-fan card it actually matched against — but
-      // the flight should visibly pass through whichever card it matched,
-      // so a match against a bonus card doesn't look like it teleported
-      // straight past it. Find that slot's current (pre-render) position.
+      // The played card replaces whichever waste-fan card it actually
+      // matched — the active (leftmost) card if it matched that, or that
+      // specific bonus card otherwise — leaving the rest of the fan
+      // untouched. renderPiles() always rebuilds the fan in the same
+      // [active, ...bonus] order, so this index stays stable across the
+      // re-render below.
       let matchedWasteIndex = 0;
       if (!Engine.isNeighbor(slot.card, this.activeCard)) {
         for (let i = 0; i < this.bonusCards.length; i++) {
           if (Engine.isNeighbor(slot.card, this.bonusCards[i])) { matchedWasteIndex = i + 1; break; }
         }
       }
-      const matchedEl = this.wasteFanEl.children[matchedWasteIndex];
-      const viaRect = matchedWasteIndex > 0 && matchedEl ? matchedEl.getBoundingClientRect() : null;
 
-      this.activeCard = slot.card;
+      if (matchedWasteIndex === 0) {
+        this.activeCard = slot.card;
+      } else {
+        this.bonusCards[matchedWasteIndex - 1] = slot.card;
+      }
       slot.cleared = true;
       this.streak += 1;
       this.longestStreak = Math.max(this.longestStreak, this.streak);
@@ -347,7 +350,7 @@
       this.renderPiles();
       this.renderStats();
       this.refreshBoardState();
-      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(slot.card), "active", viaRect);
+      this.flyToActive(fromRect, this.wasteFanEl.children[matchedWasteIndex], Engine.assetName(slot.card), `waste${matchedWasteIndex}`);
 
       if (!this.checkEnd()) {
         this.maybeTriggerComboBonus();

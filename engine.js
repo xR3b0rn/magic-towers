@@ -127,6 +127,20 @@ window.Engine = (function () {
     return false;
   }
 
+  // Which waste-fan slot a play would actually land in: -1 for the active
+  // card, or a bonus-array index. A played card replaces only that one
+  // slot — the rest of the fan (including the active card, if a bonus
+  // card was the one matched) stays untouched. Checked in the same order
+  // as matchesActive (active first, then bonus in order) so a card that
+  // happens to match more than one slot resolves the same way.
+  function matchedSlot(card, state) {
+    if (isNeighbor(card, state.active)) return -1;
+    for (let i = 0; i < state.bonus.length; i++) {
+      if (isNeighbor(card, state.bonus[i])) return i;
+    }
+    return -1;
+  }
+
   function isExposed(state, idx) {
     if (state.cleared & (1 << idx)) return false;
     return (state.cleared & DEP_MASK[idx]) === DEP_MASK[idx];
@@ -148,8 +162,16 @@ window.Engine = (function () {
 
   function applyMove(state, move, boardCards, stockSeq) {
     if (move.type === "play") {
-      const active = boardCards[move.idx];
+      const card = boardCards[move.idx];
+      const slot = matchedSlot(card, state);
+      let active = state.active;
       let bonus = state.bonus;
+      if (slot === -1) {
+        active = card;
+      } else {
+        bonus = bonus.slice();
+        bonus[slot] = card;
+      }
       const streak = state.streak + 1;
       let stockPtr = state.stockPtr;
       if (streak % COMBO_INTERVAL === 0 && stockPtr < stockSeq.length && bonus.length < MAX_BONUS_CARDS) {
