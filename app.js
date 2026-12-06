@@ -2,71 +2,13 @@
  * Magic Towers — pyramid solitaire.
  * Original implementation of a "three towers over a shared base" solitaire
  * rule set (as seen on bar-table multigame machines), landscape layout.
+ * Board topology, deck helpers and the solver live in engine.js (window.Engine);
+ * this file is the live-play UI, history recording and post-game analysis.
  */
 (function () {
   "use strict";
 
-  const SUITS = ["hearts", "diamonds", "clubs", "spades"];
-  const RANK_LABEL = { 1: "A", 11: "J", 12: "Q", 13: "K" };
-
-  // Base row: 10 cards. a0-a2 (left tower), s1 (shared left/middle seam),
-  // d0-d1 (middle tower), s2 (shared middle/right seam), c0-c2 (right tower).
-  const BASE_IDS = ["a0", "a1", "a2", "s1", "d0", "d1", "s2", "c0", "c1", "c2"];
-
-  const TOPOLOGY = [
-    ...BASE_IDS.map((id) => ({ id, level: 0, coveredBy: [] })),
-
-    { id: "m0", level: 1, coveredBy: ["a0", "a1"] },
-    { id: "m1", level: 1, coveredBy: ["a1", "a2"] },
-    { id: "m2", level: 1, coveredBy: ["a2", "s1"] },
-    { id: "mm0", level: 1, coveredBy: ["s1", "d0"] },
-    { id: "mm1", level: 1, coveredBy: ["d0", "d1"] },
-    { id: "mm2", level: 1, coveredBy: ["d1", "s2"] },
-    { id: "n0", level: 1, coveredBy: ["s2", "c0"] },
-    { id: "n1", level: 1, coveredBy: ["c0", "c1"] },
-    { id: "n2", level: 1, coveredBy: ["c1", "c2"] },
-
-    { id: "l0", level: 2, coveredBy: ["m0", "m1"] },
-    { id: "l1", level: 2, coveredBy: ["m1", "m2"] },
-    { id: "lm0", level: 2, coveredBy: ["mm0", "mm1"] },
-    { id: "lm1", level: 2, coveredBy: ["mm1", "mm2"] },
-    { id: "r0", level: 2, coveredBy: ["n0", "n1"] },
-    { id: "r1", level: 2, coveredBy: ["n1", "n2"] },
-
-    { id: "t_l", level: 3, coveredBy: ["l0", "l1"] },
-    { id: "t_m", level: 3, coveredBy: ["lm0", "lm1"] },
-    { id: "t_r", level: 3, coveredBy: ["r0", "r1"] },
-  ];
-
-  // Tower-completion bonus counts only each tower's own cards, not the two
-  // shared seam cards (s1, s2) which belong to neither side exclusively.
-  const LEFT_TOWER = new Set(["a0", "a1", "a2", "m0", "m1", "m2", "l0", "l1", "t_l"]);
-  const MIDDLE_TOWER = new Set(["d0", "d1", "mm0", "mm1", "mm2", "lm0", "lm1", "t_m"]);
-  const RIGHT_TOWER = new Set(["c0", "c1", "c2", "n0", "n1", "n2", "r0", "r1", "t_r"]);
-
-  // Column position of every slot, in base-row units, derived bottom-up:
-  // a base slot's column is its fixed index; everything above sits centered
-  // over the midpoint of the two slots it rests on.
-  const COLUMN = (() => {
-    const col = {};
-    BASE_IDS.forEach((id, i) => { col[id] = i; });
-    // TOPOLOGY is already listed bottom-up, so each slot's dependencies
-    // have a column by the time we reach it.
-    for (const slot of TOPOLOGY) {
-      if (slot.coveredBy.length === 2) {
-        col[slot.id] = (col[slot.coveredBy[0]] + col[slot.coveredBy[1]]) / 2;
-      }
-    }
-    return col;
-  })();
-
-  const NUM_COLS = BASE_IDS.length; // 10
-  function positionFor(id) {
-    const x = ((COLUMN[id] + 0.5) / NUM_COLS) * 100;
-    const slot = TOPOLOGY.find((s) => s.id === id);
-    const y = 82 - slot.level * 19;
-    return { x, y, level: slot.level };
-  }
+  const Engine = window.Engine;
 
   const WRONG_MOVE_PENALTY = 25;
   const CARD_SCORE = 10;
@@ -74,9 +16,13 @@
   const TOWER_BONUS = 100;
   const BOARD_BONUS = 250;
 
-  const BOARD_SIZE = TOPOLOGY.length; // 28
+  // Every COMBO_INTERVAL-th card in an unbroken streak auto-reveals a free
+  // bonus card from the stock into the waste pile, like the original game.
+  const COMBO_INTERVAL = 3;
+  const BONUS_SCORE = 5;
+
+  const BOARD_SIZE = Engine.TOPOLOGY.length; // 28
   const DECK_SIZE = 52;
-  const MAX_LEVEL = Math.max(...TOPOLOGY.map((s) => s.level));
 
   // "Stock size" = how many of the (52 - board) leftover cards are actually
   // used this round (as the starting waste card plus the drawable stock).
@@ -98,31 +44,6 @@
     preview: false,
   };
 
-  function freshDeck() {
-    const deck = [];
-    for (const suit of SUITS) {
-      for (let rank = 1; rank <= 13; rank++) deck.push({ rank, suit });
-    }
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    return deck;
-  }
-
-  function rankLabel(rank) { return RANK_LABEL[rank] || String(rank); }
-
-  function assetName(card) {
-    const rankPart = RANK_LABEL[card.rank] ||
-      (card.rank < 10 ? "0" + card.rank : String(card.rank));
-    return `cards/card_${card.suit}_${rankPart}.png`;
-  }
-
-  function isNeighbor(a, b) {
-    const diff = Math.abs(a.rank - b.rank);
-    return diff === 1 || diff === 12;
-  }
-
   class Game {
     constructor(el) {
       this.root = el;
@@ -133,6 +54,7 @@
       this.stockImgEl = el.querySelector("#stock-img");
       this.stockCountEl = el.querySelector("#stock-count");
       this.wasteImgEl = el.querySelector("#waste-img");
+      this.wasteWrapEl = el.querySelector("#waste-img").closest(".pile-card-wrap");
       this.overlayEl = el.querySelector("#overlay");
       this.overlayTitleEl = el.querySelector("#overlay-title");
       this.overlayScoreEl = el.querySelector("#overlay-score");
@@ -146,6 +68,7 @@
       el.querySelector("#stock-pile").addEventListener("click", () => this.drawFromStock());
       el.querySelector("#restart-btn").addEventListener("click", () => this.openSetup());
       el.querySelector("#overlay-restart").addEventListener("click", () => this.openSetup());
+      el.querySelector("#overlay-analysis").addEventListener("click", () => this.openAnalysis());
       el.querySelector("#setup-start").addEventListener("click", () => {
         this.setupEl.classList.add("hidden");
         this.start();
@@ -169,7 +92,10 @@
       this.buildSetupChips("#setup-stock", STOCK_OPTIONS, "stockSize");
       this.buildSetupChips("#setup-preview", PREVIEW_OPTIONS, "preview");
 
+      this.setupAnalysisUI(el);
+
       this.overlayEl.classList.add("hidden");
+      this.analysisEl.classList.add("hidden");
     }
 
     buildSetupChips(selector, options, key) {
@@ -194,26 +120,39 @@
       clearInterval(this.timerHandle);
       this.setupEl.classList.remove("hidden");
       this.overlayEl.classList.add("hidden");
+      this.analysisEl.classList.add("hidden");
     }
 
     start() {
       clearInterval(this.timerHandle);
-      const deck = freshDeck();
-      this.board = TOPOLOGY.map((slot) => ({
+      const deck = Engine.freshDeck();
+      this.board = Engine.TOPOLOGY.map((slot) => ({
         ...slot,
         card: deck.pop(),
         cleared: false,
       }));
+      this.boardCardsFixed = this.board.map((s) => s.card);
+
       // Only `stockSize` of the leftover cards are actually used; the rest
       // (if stockSize is less than the full leftover) are left out of play.
       this.stock = deck.slice(0, this.settings.stockSize);
+      // Forward draw order (index 0 = first card drawn/initial waste), for
+      // the solver/history — the opposite order from this.stock.pop().
+      this.stockSequence = this.stock.slice().reverse();
+      this.stockConsumed = 1;
       this.waste = this.stock.pop();
+
       this.score = 0;
       this.streak = 0;
+      this.longestStreak = 0;
+      this.missedMoves = 0;
       this.timeLimit = this.settings.timeLimit;
       this.secondsLeft = this.timeLimit;
       this.status = "playing";
       this.towerDone = { left: false, middle: false, right: false };
+
+      this.history = [];
+      this.pushHistory("start", null, false);
 
       this.overlayEl.classList.add("hidden");
       this.renderBoard();
@@ -221,6 +160,27 @@
       this.renderStats();
 
       this.timerHandle = setInterval(() => this.tick(), 1000);
+    }
+
+    computeClearedMask() {
+      let mask = 0;
+      for (let i = 0; i < this.board.length; i++) {
+        if (this.board[i].cleared) mask |= (1 << i);
+      }
+      return mask;
+    }
+
+    pushHistory(action, slotId, missed) {
+      this.history.push({
+        action,
+        slotId: slotId || null,
+        missed: !!missed,
+        cleared: this.computeClearedMask(),
+        stockPtr: this.stockConsumed,
+        waste: this.waste,
+        score: this.score,
+        streak: this.streak,
+      });
     }
 
     tick() {
@@ -243,16 +203,16 @@
     renderBoard() {
       this.boardEl.innerHTML = "";
       for (const slot of this.board) {
-        const pos = positionFor(slot.id);
+        const pos = Engine.positionFor(slot.id);
         const div = document.createElement("div");
         div.className = "card";
         div.style.left = pos.x + "%";
         div.style.top = pos.y + "%";
-        div.style.zIndex = String(MAX_LEVEL - pos.level + 1);
+        div.style.zIndex = String(Engine.MAX_LEVEL - pos.level + 1);
         div.dataset.id = slot.id;
         const img = document.createElement("img");
-        img.src = slot.cleared ? "" : assetName(slot.card);
-        img.alt = slot.cleared ? "" : rankLabel(slot.card.rank) + " of " + slot.card.suit;
+        img.src = slot.cleared ? "" : Engine.assetName(slot.card);
+        img.alt = slot.cleared ? "" : Engine.rankLabel(slot.card.rank) + " of " + slot.card.suit;
         div.appendChild(img);
         div.addEventListener("click", () => this.play(slot.id));
         this.boardEl.appendChild(div);
@@ -273,12 +233,12 @@
       const topStockCard = this.stock[this.stock.length - 1];
       const showFaceUp = this.settings.preview && topStockCard;
       this.stockImgEl.src = this.stock.length
-        ? (showFaceUp ? assetName(topStockCard) : "cards/card_back.png")
+        ? (showFaceUp ? Engine.assetName(topStockCard) : "cards/card_back.png")
         : "";
       this.stockImgEl.style.visibility = this.stock.length ? "visible" : "hidden";
       this.stockCountEl.textContent = String(this.stock.length);
-      this.wasteImgEl.src = this.waste ? assetName(this.waste) : "";
-      this.wasteImgEl.alt = this.waste ? `${rankLabel(this.waste.rank)} of ${this.waste.suit}` : "";
+      this.wasteImgEl.src = this.waste ? Engine.assetName(this.waste) : "";
+      this.wasteImgEl.alt = this.waste ? `${Engine.rankLabel(this.waste.rank)} of ${this.waste.suit}` : "";
     }
 
     renderStats() {
@@ -300,7 +260,7 @@
       const slot = this.board.find((s) => s.id === slotId);
       if (!slot || !this.isExposed(slot)) return;
 
-      if (!isNeighbor(slot.card, this.waste)) {
+      if (!Engine.isNeighbor(slot.card, this.waste)) {
         this.streak = 0;
         this.score = Math.max(0, this.score - WRONG_MOVE_PENALTY);
         this.flashInvalid(slotId);
@@ -311,13 +271,33 @@
       this.waste = slot.card;
       slot.cleared = true;
       this.streak += 1;
+      this.longestStreak = Math.max(this.longestStreak, this.streak);
       this.score += CARD_SCORE + Math.min(this.streak - 1, 8) * 2;
       if (slotId === "t_l" || slotId === "t_m" || slotId === "t_r") this.score += PEAK_BONUS;
 
       this.checkTowers();
+      this.pushHistory("play", slotId, false);
       this.renderPiles();
       this.renderStats();
       this.refreshBoardState();
+
+      if (!this.checkEnd()) {
+        this.maybeTriggerComboBonus();
+      }
+    }
+
+    maybeTriggerComboBonus() {
+      if (this.status !== "playing") return;
+      if (this.streak === 0 || this.streak % COMBO_INTERVAL !== 0) return;
+      if (this.stock.length === 0) return;
+
+      this.waste = this.stock.pop();
+      this.stockConsumed += 1;
+      this.score += BONUS_SCORE;
+      this.pushHistory("bonus", null, false);
+      this.renderPiles();
+      this.renderStats();
+      this.flashBonus();
       this.checkEnd();
     }
 
@@ -328,11 +308,17 @@
       setTimeout(() => div.classList.remove("invalid"), 300);
     }
 
+    flashBonus() {
+      if (!this.wasteWrapEl) return;
+      this.wasteWrapEl.classList.add("bonus-flash");
+      setTimeout(() => this.wasteWrapEl.classList.remove("bonus-flash"), 500);
+    }
+
     checkTowers() {
-      const groups = { left: LEFT_TOWER, middle: MIDDLE_TOWER, right: RIGHT_TOWER };
-      for (const [name, ids] of Object.entries(groups)) {
+      const groups = { left: Engine.LEFT_TOWER, middle: Engine.MIDDLE_TOWER, right: Engine.RIGHT_TOWER };
+      for (const [name, idxs] of Object.entries(groups)) {
         if (this.towerDone[name]) continue;
-        if ([...ids].every((id) => this.board.find((s) => s.id === id).cleared)) {
+        if (idxs.every((idx) => this.board[idx].cleared)) {
           this.towerDone[name] = true;
           this.score += TOWER_BONUS;
         }
@@ -341,15 +327,20 @@
 
     drawFromStock() {
       if (this.status !== "playing" || this.stock.length === 0) return;
+      const missed = this.hasPlayableMove();
+      if (missed) this.missedMoves += 1;
+
       this.waste = this.stock.pop();
+      this.stockConsumed += 1;
       this.streak = 0;
+      this.pushHistory("draw", null, missed);
       this.renderPiles();
       this.renderStats();
       this.checkEnd();
     }
 
     hasPlayableMove() {
-      return this.board.some((slot) => this.isExposed(slot) && isNeighbor(slot.card, this.waste));
+      return this.board.some((slot) => this.isExposed(slot) && Engine.isNeighbor(slot.card, this.waste));
     }
 
     checkEnd() {
@@ -358,11 +349,13 @@
         this.score += BOARD_BONUS;
         this.renderStats();
         this.endGame(true);
-        return;
+        return true;
       }
       if (this.stock.length === 0 && !this.hasPlayableMove()) {
         this.endGame(false);
+        return true;
       }
+      return false;
     }
 
     endGame(won) {
@@ -371,6 +364,124 @@
       this.overlayTitleEl.textContent = won ? "🏆 Türme gemeistert!" : "⏳ Vorbei";
       this.overlayScoreEl.textContent = `Score: ${this.score}`;
       this.overlayEl.classList.remove("hidden");
+    }
+
+    // --- Post-game analysis ---
+
+    setupAnalysisUI(el) {
+      this.analysisEl = el.querySelector("#analysis");
+      this.anBoardEl = el.querySelector("#analysis-board");
+      this.anTotalMovesEl = el.querySelector("#an-total-moves");
+      this.anMissedEl = el.querySelector("#an-missed");
+      this.anComboEl = el.querySelector("#an-combo");
+      this.anScoreEl = el.querySelector("#an-score");
+      this.anStepLabelEl = el.querySelector("#an-step-label");
+      this.anActionTextEl = el.querySelector("#an-action-text");
+      this.anSolverTextEl = el.querySelector("#an-solver-text");
+      this.anSliderEl = el.querySelector("#an-slider");
+
+      el.querySelector("#an-prev").addEventListener("click", () => this.stepAnalysis(-1));
+      el.querySelector("#an-next").addEventListener("click", () => this.stepAnalysis(1));
+      this.anSliderEl.addEventListener("input", () => {
+        this.renderAnalysisStep(parseInt(this.anSliderEl.value, 10));
+      });
+      el.querySelector("#an-solve").addEventListener("click", () => this.runSolverForCurrentStep());
+      el.querySelector("#an-new-game").addEventListener("click", () => this.openSetup());
+      el.querySelector("#an-close").addEventListener("click", () => {
+        this.analysisEl.classList.add("hidden");
+        this.overlayEl.classList.remove("hidden");
+      });
+    }
+
+    openAnalysis() {
+      this.overlayEl.classList.add("hidden");
+      this.analysisEl.classList.remove("hidden");
+
+      this.anTotalMovesEl.textContent = String(this.history.length - 1);
+      this.anMissedEl.textContent = String(this.missedMoves);
+      this.anComboEl.textContent = String(this.longestStreak);
+      this.anScoreEl.textContent = String(this.score);
+
+      this.anSliderEl.max = String(this.history.length - 1);
+      this.anSliderEl.value = String(this.history.length - 1);
+      this.renderAnalysisStep(this.history.length - 1);
+    }
+
+    stepAnalysis(delta) {
+      const next = Math.max(0, Math.min(this.history.length - 1, parseInt(this.anSliderEl.value, 10) + delta));
+      this.anSliderEl.value = String(next);
+      this.renderAnalysisStep(next);
+    }
+
+    describeAction(entry) {
+      if (entry.action === "start") return "Startaufstellung";
+      if (entry.action === "play") return `Karte gespielt: ${entry.slotId}`;
+      if (entry.action === "bonus") return "Combo-Bonus: Karte automatisch aufgedeckt";
+      if (entry.action === "draw") {
+        return entry.missed
+          ? "Vom Stapel gezogen (ein Zug wäre möglich gewesen)"
+          : "Vom Stapel gezogen";
+      }
+      return entry.action;
+    }
+
+    renderAnalysisStep(idx, highlightIdx) {
+      const entry = this.history[idx];
+      this.anStepLabelEl.textContent = `Zug ${idx} / ${this.history.length - 1}`;
+      this.anActionTextEl.textContent = this.describeAction(entry);
+      this.anActionTextEl.classList.toggle("missed", !!entry.missed);
+      this.anSolverTextEl.textContent = "";
+      this.renderMiniBoard(entry.cleared, highlightIdx);
+      this.currentAnalysisIdx = idx;
+    }
+
+    renderMiniBoard(clearedMask, highlightIdx) {
+      this.anBoardEl.innerHTML = "";
+      for (let i = 0; i < Engine.TOPOLOGY.length; i++) {
+        const slot = Engine.TOPOLOGY[i];
+        const cleared = (clearedMask & (1 << i)) !== 0;
+        const pos = Engine.positionFor(slot.id);
+        const div = document.createElement("div");
+        div.className = "card";
+        if (cleared) div.classList.add("cleared");
+        if (highlightIdx === i) div.classList.add("suggested");
+        div.style.left = pos.x + "%";
+        div.style.top = pos.y + "%";
+        div.style.zIndex = String(Engine.MAX_LEVEL - pos.level + 1);
+        const img = document.createElement("img");
+        const card = this.boardCardsFixed[i];
+        img.src = cleared ? "" : Engine.assetName(card);
+        img.alt = cleared ? "" : Engine.rankLabel(card.rank) + " of " + card.suit;
+        div.appendChild(img);
+        this.anBoardEl.appendChild(div);
+      }
+    }
+
+    runSolverForCurrentStep() {
+      const idx = this.currentAnalysisIdx;
+      const entry = this.history[idx];
+      this.anSolverTextEl.textContent = "Analysiere …";
+
+      const state = { cleared: entry.cleared, stockPtr: entry.stockPtr, waste: entry.waste };
+      // Defer so the "Analysiere …" text paints before the (synchronous) solve.
+      setTimeout(() => {
+        const result = Engine.solveFrom(state, this.boardCardsFixed, this.stockSequence);
+        if (result.solvable === true) {
+          const mv = result.move;
+          if (mv && mv.type === "play") {
+            const slotId = Engine.TOPOLOGY[mv.idx].id;
+            this.anSolverTextEl.textContent = `Gewinnbar — nächster Zug: Karte ${slotId}`;
+            this.renderMiniBoard(entry.cleared, mv.idx);
+          } else {
+            this.anSolverTextEl.textContent = "Gewinnbar — nächster Zug: vom Stapel ziehen";
+            this.renderMiniBoard(entry.cleared);
+          }
+        } else if (result.solvable === false) {
+          this.anSolverTextEl.textContent = "Nicht mehr gewinnbar";
+        } else {
+          this.anSolverTextEl.textContent = `Unsicher (zu viele Zustände, ${result.nodesExplored} geprüft)`;
+        }
+      }, 10);
     }
   }
 

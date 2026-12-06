@@ -1,8 +1,9 @@
-const CACHE_NAME = "magic-towers-v1";
+const CACHE_NAME = "magic-towers-v2";
 const ASSETS_TO_CACHE = [
   "./",
   "index.html",
   "style.css",
+  "engine.js",
   "app.js",
   "manifest.webmanifest",
 ];

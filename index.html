@@ -64,6 +64,41 @@
       <h1 id="overlay-title">🏆 Türme gemeistert!</h1>
       <p id="overlay-score">Score: 0</p>
       <button id="overlay-restart">Nochmal spielen</button>
+      <button id="overlay-analysis" class="secondary-btn">Partie analysieren</button>
+    </div>
+  </div>
+
+  <div id="analysis" class="hidden">
+    <div class="analysis-card">
+      <div class="analysis-stats">
+        <div class="stat"><span class="label">Züge</span><span class="value" id="an-total-moves">0</span></div>
+        <div class="stat"><span class="label">Verpasst</span><span class="value" id="an-missed">0</span></div>
+        <div class="stat"><span class="label">Beste Combo</span><span class="value" id="an-combo">0</span></div>
+        <div class="stat right"><span class="label">Endscore</span><span class="value" id="an-score">0</span></div>
+      </div>
+
+      <div id="analysis-board-wrap">
+        <div id="analysis-board"></div>
+      </div>
+
+      <div class="analysis-info">
+        <span id="an-step-label">Zug 0 / 0</span>
+        <p id="an-action-text">Startaufstellung</p>
+        <p id="an-solver-text"></p>
+      </div>
+
+      <input type="range" id="an-slider" min="0" max="0" value="0" />
+
+      <div class="analysis-nav">
+        <button id="an-prev" class="icon-button" aria-label="Zurück">‹</button>
+        <button id="an-solve">Zustand analysieren</button>
+        <button id="an-next" class="icon-button" aria-label="Weiter">›</button>
+      </div>
+
+      <div class="analysis-footer">
+        <button id="an-new-game">Neues Spiel</button>
+        <button id="an-close" class="secondary-btn">Schließen</button>
+      </div>
     </div>
   </div>
 
@@ -95,6 +130,7 @@
 
   <div class="install-hint" id="install-hint">Zum Installieren: Teilen → Zum Home-Bildschirm</div>
 
+  <script src="engine.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
