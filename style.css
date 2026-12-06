@@ -30,21 +30,22 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 18px 4px;
+  padding: 8px 18px 2px;
   flex-shrink: 0;
 }
 
-.stat { display: flex; flex-direction: column; min-width: 64px; }
+.stat { display: flex; flex-direction: column; min-width: 56px; }
 .stat.right { align-items: flex-end; }
-.stat .label { font-size: 11px; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: 0.04em; }
-.stat .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .label { font-size: 10px; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: 0.04em; }
+.stat .value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stat .value.low { color: var(--danger); }
-.streak { font-size: 13px; color: var(--accent); font-weight: 600; align-self: center; }
+.streak { font-size: 12px; color: var(--accent); font-weight: 600; align-self: center; }
 
 #board-wrap {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
 }
 
 #board {
@@ -52,9 +53,13 @@ header {
   inset: 0;
 }
 
+/* Cards are sized wider than their column pitch (10 base columns) so
+   neighbors overlap slightly, like a fanned pyramid-solitaire layout.
+   Higher pyramid levels get a higher z-index (set inline per card) so
+   they visually rest on top of the two cards below them. */
 .card {
   position: absolute;
-  width: 13%;
+  width: 12.5%;
   aspect-ratio: 54 / 76;
   transform: translate(-50%, -50%);
   border-radius: 10%;
@@ -88,16 +93,16 @@ footer {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 28px;
-  padding-bottom: 22px;
+  gap: 24px;
+  padding-bottom: 14px;
 }
 
 .pile { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.pile .label { font-size: 11px; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: 0.04em; }
+.pile .label { font-size: 10px; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: 0.04em; }
 
 .pile-card-wrap {
   position: relative;
-  width: 56px;
+  width: 50px;
   aspect-ratio: 54 / 76;
 }
 .pile-card-wrap img {
@@ -127,9 +132,9 @@ footer {
   background: none;
   border: none;
   color: rgba(255,255,255,0.85);
-  font-size: 34px;
+  font-size: 30px;
   line-height: 1;
-  padding: 10px;
+  padding: 8px;
 }
 .icon-button:active { opacity: 0.6; }
 
@@ -150,33 +155,96 @@ footer {
   background: rgba(255,255,255,0.06);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 20px;
-  padding: 32px 28px;
+  padding: 28px 28px;
   text-align: center;
   max-width: 320px;
 }
-.overlay-card h1 { font-size: 28px; margin: 0 0 8px; }
-.overlay-card p { margin: 0 0 20px; color: rgba(255,255,255,0.75); font-size: 16px; }
+.overlay-card h1 { font-size: 26px; margin: 0 0 8px; }
+.overlay-card p { margin: 0 0 18px; color: rgba(255,255,255,0.75); font-size: 16px; }
 .overlay-card button {
   background: var(--accent);
   color: #1a1400;
   border: none;
   font-size: 17px;
   font-weight: 700;
-  padding: 14px 28px;
+  padding: 12px 26px;
   border-radius: 999px;
 }
 .overlay-card button:active { opacity: 0.8; }
 
 .install-hint {
+  pointer-events: none;
   position: fixed;
   left: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(6px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   background: rgba(255,255,255,0.08);
   border: 1px solid rgba(255,255,255,0.12);
   color: rgba(255,255,255,0.8);
-  font-size: 12px;
-  padding: 8px 14px;
+  font-size: 11px;
+  padding: 6px 12px;
   border-radius: 999px;
   white-space: nowrap;
+  z-index: 5;
+}
+
+/* --- Landscape: this game's board is wide (3 towers), so put the stat
+   header and the pile footer in slim side columns instead of top/bottom
+   bars, leaving full height for the board. --- */
+@media (orientation: landscape) {
+  body {
+    flex-direction: row;
+  }
+  header {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    padding: 8px 10px;
+    width: 84px;
+  }
+  .stat, .stat.right { align-items: center; min-width: 0; }
+  .streak { align-self: center; }
+
+  footer {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 8px 10px 8px;
+    width: 92px;
+  }
+  .install-hint {
+    left: calc(6px + env(safe-area-inset-left));
+    right: auto;
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    transform: none;
+    max-width: 150px;
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+/* --- Portrait: the board needs width more than height, so ask the
+   player to rotate instead of squeezing three towers into a narrow
+   column. --- */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: portrait) {
+  header, #board-wrap, footer {
+    display: none;
+  }
+  .rotate-hint {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 32px;
+    text-align: center;
+  }
+  .rotate-hint .icon { font-size: 48px; }
+  .rotate-hint p { margin: 0; color: rgba(255,255,255,0.75); font-size: 15px; max-width: 260px; }
 }

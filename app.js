@@ -1,7 +1,7 @@
 /*
  * Magic Towers — pyramid solitaire.
- * Original implementation of the classic "two towers over a shared base"
- * solitaire rule set (as seen on bar-table multigame machines).
+ * Original implementation of a "three towers over a shared base" solitaire
+ * rule set (as seen on bar-table multigame machines), landscape layout.
  */
 (function () {
   "use strict";
@@ -9,65 +9,71 @@
   const SUITS = ["hearts", "diamonds", "clubs", "spades"];
   const RANK_LABEL = { 1: "A", 11: "J", 12: "Q", 13: "K" };
 
+  // Base row: 10 cards. a0-a2 (left tower), s1 (shared left/middle seam),
+  // d0-d1 (middle tower), s2 (shared middle/right seam), c0-c2 (right tower).
+  const BASE_IDS = ["a0", "a1", "a2", "s1", "d0", "d1", "s2", "c0", "c1", "c2"];
+
   const TOPOLOGY = [
-    { id: "b0", level: 0, coveredBy: [] },
-    { id: "b1", level: 0, coveredBy: [] },
-    { id: "b2", level: 0, coveredBy: [] },
-    { id: "b3", level: 0, coveredBy: [] },
-    { id: "b4", level: 0, coveredBy: [] },
-    { id: "b5", level: 0, coveredBy: [] },
-    { id: "b6", level: 0, coveredBy: [] },
-    { id: "m0", level: 1, coveredBy: ["b0", "b1"] },
-    { id: "m1", level: 1, coveredBy: ["b1", "b2"] },
-    { id: "m2", level: 1, coveredBy: ["b2", "b3"] },
-    { id: "m3", level: 1, coveredBy: ["b3", "b4"] },
-    { id: "m4", level: 1, coveredBy: ["b4", "b5"] },
-    { id: "m5", level: 1, coveredBy: ["b5", "b6"] },
+    ...BASE_IDS.map((id) => ({ id, level: 0, coveredBy: [] })),
+
+    { id: "m0", level: 1, coveredBy: ["a0", "a1"] },
+    { id: "m1", level: 1, coveredBy: ["a1", "a2"] },
+    { id: "m2", level: 1, coveredBy: ["a2", "s1"] },
+    { id: "mm0", level: 1, coveredBy: ["s1", "d0"] },
+    { id: "mm1", level: 1, coveredBy: ["d0", "d1"] },
+    { id: "mm2", level: 1, coveredBy: ["d1", "s2"] },
+    { id: "n0", level: 1, coveredBy: ["s2", "c0"] },
+    { id: "n1", level: 1, coveredBy: ["c0", "c1"] },
+    { id: "n2", level: 1, coveredBy: ["c1", "c2"] },
+
     { id: "l0", level: 2, coveredBy: ["m0", "m1"] },
     { id: "l1", level: 2, coveredBy: ["m1", "m2"] },
-    { id: "r0", level: 2, coveredBy: ["m3", "m4"] },
-    { id: "r1", level: 2, coveredBy: ["m4", "m5"] },
+    { id: "lm0", level: 2, coveredBy: ["mm0", "mm1"] },
+    { id: "lm1", level: 2, coveredBy: ["mm1", "mm2"] },
+    { id: "r0", level: 2, coveredBy: ["n0", "n1"] },
+    { id: "r1", level: 2, coveredBy: ["n1", "n2"] },
+
     { id: "t_l", level: 3, coveredBy: ["l0", "l1"] },
+    { id: "t_m", level: 3, coveredBy: ["lm0", "lm1"] },
     { id: "t_r", level: 3, coveredBy: ["r0", "r1"] },
   ];
 
-  const LEFT_TOWER = new Set(["b0", "b1", "b2", "m0", "m1", "m2", "l0", "l1", "t_l"]);
-  const RIGHT_TOWER = new Set(["b4", "b5", "b6", "m3", "m4", "m5", "r0", "r1", "t_r"]);
+  // Tower-completion bonus counts only each tower's own cards, not the two
+  // shared seam cards (s1, s2) which belong to neither side exclusively.
+  const LEFT_TOWER = new Set(["a0", "a1", "a2", "m0", "m1", "m2", "l0", "l1", "t_l"]);
+  const MIDDLE_TOWER = new Set(["d0", "d1", "mm0", "mm1", "mm2", "lm0", "lm1", "t_m"]);
+  const RIGHT_TOWER = new Set(["c0", "c1", "c2", "n0", "n1", "n2", "r0", "r1", "t_r"]);
 
-  const COLS = 7;
-  function positionFor(id) {
-    const col = (c) => (c + 0.5) / COLS * 100;
-    const mid = (a, b) => ((a + 1) / COLS) * 100 + (b === undefined ? 0 : 0);
-    switch (id) {
-      case "b0": return { x: col(0), y: 80 };
-      case "b1": return { x: col(1), y: 80 };
-      case "b2": return { x: col(2), y: 80 };
-      case "b3": return { x: col(3), y: 80 };
-      case "b4": return { x: col(4), y: 80 };
-      case "b5": return { x: col(5), y: 80 };
-      case "b6": return { x: col(6), y: 80 };
-      case "m0": return { x: (1 / COLS) * 100, y: 60 };
-      case "m1": return { x: (2 / COLS) * 100, y: 60 };
-      case "m2": return { x: (3 / COLS) * 100, y: 60 };
-      case "m3": return { x: (4 / COLS) * 100, y: 60 };
-      case "m4": return { x: (5 / COLS) * 100, y: 60 };
-      case "m5": return { x: (6 / COLS) * 100, y: 60 };
-      case "l0": return { x: (1.5 / COLS) * 100, y: 40 };
-      case "l1": return { x: (2.5 / COLS) * 100, y: 40 };
-      case "r0": return { x: (4.5 / COLS) * 100, y: 40 };
-      case "r1": return { x: (5.5 / COLS) * 100, y: 40 };
-      case "t_l": return { x: (2 / COLS) * 100, y: 20 };
-      case "t_r": return { x: (5 / COLS) * 100, y: 20 };
-      default: return { x: 50, y: 50 };
+  // Column position of every slot, in base-row units, derived bottom-up:
+  // a base slot's column is its fixed index; everything above sits centered
+  // over the midpoint of the two slots it rests on.
+  const COLUMN = (() => {
+    const col = {};
+    BASE_IDS.forEach((id, i) => { col[id] = i; });
+    // TOPOLOGY is already listed bottom-up, so each slot's dependencies
+    // have a column by the time we reach it.
+    for (const slot of TOPOLOGY) {
+      if (slot.coveredBy.length === 2) {
+        col[slot.id] = (col[slot.coveredBy[0]] + col[slot.coveredBy[1]]) / 2;
+      }
     }
+    return col;
+  })();
+
+  const NUM_COLS = BASE_IDS.length; // 10
+  function positionFor(id) {
+    const x = ((COLUMN[id] + 0.5) / NUM_COLS) * 100;
+    const slot = TOPOLOGY.find((s) => s.id === id);
+    const y = 82 - slot.level * 19;
+    return { x, y, level: slot.level };
   }
 
-  const TIME_LIMIT = 90;
+  const TIME_LIMIT = 120;
   const WRONG_MOVE_PENALTY = 25;
   const CARD_SCORE = 10;
   const PEAK_BONUS = 15;
   const TOWER_BONUS = 100;
-  const BOARD_BONUS = 200;
+  const BOARD_BONUS = 250;
 
   function freshDeck() {
     const deck = [];
@@ -129,8 +135,7 @@
       this.streak = 0;
       this.secondsLeft = TIME_LIMIT;
       this.status = "playing";
-      this.leftDone = false;
-      this.rightDone = false;
+      this.towerDone = { left: false, middle: false, right: false };
 
       this.overlayEl.classList.add("hidden");
       this.renderBoard();
@@ -165,6 +170,7 @@
         div.className = "card";
         div.style.left = pos.x + "%";
         div.style.top = pos.y + "%";
+        div.style.zIndex = String(pos.level + 1);
         div.dataset.id = slot.id;
         const img = document.createElement("img");
         img.src = slot.cleared ? "" : assetName(slot.card);
@@ -219,7 +225,7 @@
       slot.cleared = true;
       this.streak += 1;
       this.score += CARD_SCORE + Math.min(this.streak - 1, 8) * 2;
-      if (slotId === "t_l" || slotId === "t_r") this.score += PEAK_BONUS;
+      if (slotId === "t_l" || slotId === "t_m" || slotId === "t_r") this.score += PEAK_BONUS;
 
       this.checkTowers();
       this.renderPiles();
@@ -236,13 +242,13 @@
     }
 
     checkTowers() {
-      if (!this.leftDone && [...LEFT_TOWER].every((id) => this.board.find((s) => s.id === id).cleared)) {
-        this.leftDone = true;
-        this.score += TOWER_BONUS;
-      }
-      if (!this.rightDone && [...RIGHT_TOWER].every((id) => this.board.find((s) => s.id === id).cleared)) {
-        this.rightDone = true;
-        this.score += TOWER_BONUS;
+      const groups = { left: LEFT_TOWER, middle: MIDDLE_TOWER, right: RIGHT_TOWER };
+      for (const [name, ids] of Object.entries(groups)) {
+        if (this.towerDone[name]) continue;
+        if ([...ids].every((id) => this.board.find((s) => s.id === id).cleared)) {
+          this.towerDone[name] = true;
+          this.score += TOWER_BONUS;
+        }
       }
     }
 
