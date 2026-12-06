@@ -548,19 +548,25 @@
       this.renderAnalysisStep(next);
     }
 
+    // Wraps around: analysis opens on the final move by default, where
+    // "no mistake after this point" would otherwise leave the next-mistake
+    // button permanently disabled even though mistakes exist earlier.
     jumpToMistake(direction) {
+      const mistakes = this.mistakeIndices || [];
+      if (mistakes.length === 0) return;
       const current = this.currentAnalysisIdx || 0;
       let target = null;
       if (direction < 0) {
-        for (let i = this.mistakeIndices.length - 1; i >= 0; i--) {
-          if (this.mistakeIndices[i] < current) { target = this.mistakeIndices[i]; break; }
+        for (let i = mistakes.length - 1; i >= 0; i--) {
+          if (mistakes[i] < current) { target = mistakes[i]; break; }
         }
+        if (target === null) target = mistakes[mistakes.length - 1];
       } else {
-        for (let i = 0; i < this.mistakeIndices.length; i++) {
-          if (this.mistakeIndices[i] > current) { target = this.mistakeIndices[i]; break; }
+        for (let i = 0; i < mistakes.length; i++) {
+          if (mistakes[i] > current) { target = mistakes[i]; break; }
         }
+        if (target === null) target = mistakes[0];
       }
-      if (target === null) return;
       this.anSliderEl.value = String(target);
       this.renderAnalysisStep(target);
     }
@@ -641,9 +647,12 @@
       this.renderMiniBoard(entry.cleared, highlightIdx);
       this.currentAnalysisIdx = idx;
 
-      const mistakes = this.mistakeIndices || [];
-      this.anPrevMistakeEl.disabled = !mistakes.some((m) => m < idx);
-      this.anNextMistakeEl.disabled = !mistakes.some((m) => m > idx);
+      // Navigation wraps around, so the buttons only go dark when there is
+      // truly no mistake anywhere in the game — not just none in that
+      // direction from the current step.
+      const hasMistakes = (this.mistakeIndices || []).length > 0;
+      this.anPrevMistakeEl.disabled = !hasMistakes;
+      this.anNextMistakeEl.disabled = !hasMistakes;
     }
 
     renderMiniBoard(clearedMask, highlightIdx) {
