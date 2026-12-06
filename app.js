@@ -398,7 +398,7 @@
     // state underneath by the time this is called.
     // `channel` identifies the destination slot (e.g. "active" — every play
     // lands there). Fast consecutive moves can start a new flight before the
-    // previous one targeting the same slot has finished its ~350ms life;
+    // previous one targeting the same slot has finished its ~240ms life;
     // without canceling it, the stale ghost — showing whatever card was
     // current when IT started — camps on top of the real, already-updated
     // card underneath until its own timeout finally removes it. Only one
@@ -448,12 +448,12 @@
           ];
 
       document.body.appendChild(ghost);
-      ghost.animate(keyframes, { duration: 350, easing: "ease-out", fill: "forwards" });
+      ghost.animate(keyframes, { duration: 240, easing: "ease-out", fill: "forwards" });
 
       setTimeout(() => {
         ghost.remove();
         if (channel && this._flightGhosts[channel] === ghost) delete this._flightGhosts[channel];
-      }, 350);
+      }, 240);
     }
 
     checkTowers(triggerSlotId) {
@@ -482,7 +482,7 @@
       div.style.top = pos.y + "%";
       div.textContent = "💎";
       this.boardEl.appendChild(div);
-      setTimeout(() => div.classList.add("tower-celebration-idle"), 900);
+      setTimeout(() => div.classList.add("tower-celebration-idle"), 600);
 
       const sparkleCount = 6;
       for (let i = 0; i < sparkleCount; i++) {
@@ -497,7 +497,7 @@
         sparkle.style.animationDelay = `${i * 20}ms`;
         sparkle.textContent = "✨";
         this.boardEl.appendChild(sparkle);
-        setTimeout(() => sparkle.remove(), 900);
+        setTimeout(() => sparkle.remove(), 600);
       }
     }
 
