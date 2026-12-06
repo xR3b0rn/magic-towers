@@ -101,25 +101,28 @@ window.Engine = (function () {
   }
 
   // Every COMBO_INTERVAL-th card in an unbroken play streak auto-reveals a
-  // free bonus card from the stock into the active row. The active row
-  // ("waste row") holds up to MAX_WASTE_ROW cards (oldest first); any of
-  // them may be matched against, and pushing past the limit drops the
-  // oldest. A manual draw from the stock instead resets the row to just
-  // the newly drawn card. These constants and helpers are shared between
-  // the live game (app.js) and the solver below so both simulate identical
+  // free bonus card from the stock, shown alongside (not replacing) the
+  // current active card. Up to MAX_BONUS_CARDS bonus cards accumulate this
+  // way (oldest dropped once the cap is exceeded) and any of them, plus the
+  // active card, may be matched against. A normal play only ever replaces
+  // the active card — bonus cards stay put. A manual draw from the stock
+  // resets both the combo streak and the bonus cards, leaving just the
+  // newly drawn card. These constants and helpers are shared between the
+  // live game (app.js) and the solver below so both simulate identical
   // rules.
   const COMBO_INTERVAL = 3;
-  const MAX_WASTE_ROW = 3;
+  const MAX_BONUS_CARDS = 2;
 
-  function pushWasteRow(row, card) {
-    const next = row.concat([card]);
-    if (next.length > MAX_WASTE_ROW) next.shift();
+  function pushBonus(bonus, card) {
+    const next = bonus.concat([card]);
+    if (next.length > MAX_BONUS_CARDS) next.shift();
     return next;
   }
 
-  function matchesWasteRow(card, row) {
-    for (let i = 0; i < row.length; i++) {
-      if (isNeighbor(card, row[i])) return true;
+  function matchesActive(card, state) {
+    if (isNeighbor(card, state.active)) return true;
+    for (let i = 0; i < state.bonus.length; i++) {
+      if (isNeighbor(card, state.bonus[i])) return true;
     }
     return false;
   }
@@ -131,11 +134,11 @@ window.Engine = (function () {
 
   // boardCards: array of 28 card objects, parallel to TOPOLOGY (slot i -> card).
   // stockSeq: array of remaining stock cards, in draw order (index 0 drawn first).
-  // state: { cleared, stockPtr, wasteRow, streak }
+  // state: { cleared, stockPtr, active, bonus, streak }
   function legalMoves(state, boardCards, stockSeq) {
     const moves = [];
     for (let i = 0; i < TOPOLOGY.length; i++) {
-      if (isExposed(state, i) && matchesWasteRow(boardCards[i], state.wasteRow)) {
+      if (isExposed(state, i) && matchesActive(boardCards[i], state)) {
         moves.push({ type: "play", idx: i });
       }
     }
@@ -145,24 +148,27 @@ window.Engine = (function () {
 
   function applyMove(state, move, boardCards, stockSeq) {
     if (move.type === "play") {
-      let wasteRow = pushWasteRow(state.wasteRow, boardCards[move.idx]);
+      const active = boardCards[move.idx];
+      let bonus = state.bonus;
       const streak = state.streak + 1;
       let stockPtr = state.stockPtr;
       if (streak % COMBO_INTERVAL === 0 && stockPtr < stockSeq.length) {
-        wasteRow = pushWasteRow(wasteRow, stockSeq[stockPtr]);
+        bonus = pushBonus(bonus, stockSeq[stockPtr]);
         stockPtr += 1;
       }
       return {
         cleared: state.cleared | (1 << move.idx),
         stockPtr,
-        wasteRow,
+        active,
+        bonus,
         streak,
       };
     }
     return {
       cleared: state.cleared,
       stockPtr: state.stockPtr + 1,
-      wasteRow: [stockSeq[state.stockPtr]],
+      active: stockSeq[state.stockPtr],
+      bonus: [],
       streak: 0,
     };
   }
@@ -182,7 +188,7 @@ window.Engine = (function () {
 
     function rec(s) {
       if (isWin(s)) return { solvable: true, move: null };
-      const key = s.cleared + "_" + s.stockPtr + "_" + s.streak + "_" + s.wasteRow.map((c) => c.rank).join(",");
+      const key = s.cleared + "_" + s.stockPtr + "_" + s.streak + "_" + s.active.rank + "_" + s.bonus.map((c) => c.rank).join(",");
       const cached = memo.get(key);
       if (cached) return cached;
       if (nodes++ > budget) return { solvable: "unknown", move: null };
@@ -216,7 +222,7 @@ window.Engine = (function () {
   return {
     SUITS, RANK_LABEL, TOPOLOGY, SLOT_INDEX, DEP_MASK, FULL_MASK,
     LEFT_TOWER, MIDDLE_TOWER, RIGHT_TOWER, COLUMN, NUM_COLS, MAX_LEVEL,
-    COMBO_INTERVAL, MAX_WASTE_ROW, pushWasteRow, matchesWasteRow,
+    COMBO_INTERVAL, MAX_BONUS_CARDS, pushBonus, matchesActive,
     positionFor, freshDeck, rankLabel, assetName, isNeighbor,
     isExposed, legalMoves, applyMove, isWin, solveFrom,
   };

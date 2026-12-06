@@ -16,8 +16,8 @@
   const TOWER_BONUS = 100;
   const BOARD_BONUS = 250;
 
-  // Combo-bonus/active-row rules (COMBO_INTERVAL, MAX_WASTE_ROW) live in
-  // engine.js so the solver simulates them identically.
+  // Combo-bonus rules (COMBO_INTERVAL, MAX_BONUS_CARDS) live in engine.js so
+  // the solver simulates them identically.
   const BONUS_SCORE = 5;
 
   const BOARD_SIZE = Engine.TOPOLOGY.length; // 28
@@ -138,7 +138,8 @@
       // the solver/history — the opposite order from this.stock.pop().
       this.stockSequence = this.stock.slice().reverse();
       this.stockConsumed = 1;
-      this.activeCards = [this.stock.pop()];
+      this.activeCard = this.stock.pop();
+      this.bonusCards = [];
 
       this.score = 0;
       this.streak = 0;
@@ -175,7 +176,8 @@
         missed: !!missed,
         cleared: this.computeClearedMask(),
         stockPtr: this.stockConsumed,
-        wasteRow: this.activeCards.slice(),
+        active: this.activeCard,
+        bonus: this.bonusCards.slice(),
         score: this.score,
         streak: this.streak,
       });
@@ -237,7 +239,7 @@
       this.stockCountEl.textContent = String(this.stock.length);
 
       this.wasteFanEl.innerHTML = "";
-      this.activeCards.forEach((card, i) => {
+      [this.activeCard, ...this.bonusCards].forEach((card, i) => {
         const img = document.createElement("img");
         img.src = Engine.assetName(card);
         img.alt = `${Engine.rankLabel(card.rank)} of ${card.suit}`;
@@ -267,7 +269,7 @@
       const slot = this.board.find((s) => s.id === slotId);
       if (!slot || !this.isExposed(slot)) return;
 
-      if (!Engine.matchesWasteRow(slot.card, this.activeCards)) {
+      if (!Engine.matchesActive(slot.card, { active: this.activeCard, bonus: this.bonusCards })) {
         this.streak = 0;
         this.score = Math.max(0, this.score - WRONG_MOVE_PENALTY);
         this.flashInvalid(slotId);
@@ -275,7 +277,7 @@
         return;
       }
 
-      this.activeCards = Engine.pushWasteRow(this.activeCards, slot.card);
+      this.activeCard = slot.card;
       slot.cleared = true;
       this.streak += 1;
       this.longestStreak = Math.max(this.longestStreak, this.streak);
@@ -298,7 +300,7 @@
       if (this.streak === 0 || this.streak % Engine.COMBO_INTERVAL !== 0) return;
       if (this.stock.length === 0) return;
 
-      this.activeCards = Engine.pushWasteRow(this.activeCards, this.stock.pop());
+      this.bonusCards = Engine.pushBonus(this.bonusCards, this.stock.pop());
       this.stockConsumed += 1;
       this.score += BONUS_SCORE;
       this.pushHistory("bonus", null, false);
@@ -339,7 +341,8 @@
       const missed = this.hasPlayableMove();
       if (missed) this.missedMoves += 1;
 
-      this.activeCards = [this.stock.pop()];
+      this.activeCard = this.stock.pop();
+      this.bonusCards = [];
       this.stockConsumed += 1;
       this.streak = 0;
       this.pushHistory("draw", null, missed);
@@ -349,7 +352,8 @@
     }
 
     hasPlayableMove() {
-      return this.board.some((slot) => this.isExposed(slot) && Engine.matchesWasteRow(slot.card, this.activeCards));
+      const active = { active: this.activeCard, bonus: this.bonusCards };
+      return this.board.some((slot) => this.isExposed(slot) && Engine.matchesActive(slot.card, active));
     }
 
     checkEnd() {
@@ -412,7 +416,7 @@
       const results = new Array(this.history.length);
       for (let i = this.history.length - 1; i >= 0; i--) {
         const entry = this.history[i];
-        const state = { cleared: entry.cleared, stockPtr: entry.stockPtr, wasteRow: entry.wasteRow, streak: entry.streak };
+        const state = { cleared: entry.cleared, stockPtr: entry.stockPtr, active: entry.active, bonus: entry.bonus, streak: entry.streak };
         results[i] = Engine.solveFrom(state, this.boardCardsFixed, this.stockSequence, undefined, memo);
       }
       this.analysisResults = results;
