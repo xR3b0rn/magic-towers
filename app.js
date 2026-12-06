@@ -10,6 +10,11 @@
 
   const Engine = window.Engine;
 
+  const SUIT_SYMBOL = { hearts: "♥", diamonds: "♦", clubs: "♣", spades: "♠" };
+  function cardLabel(card) {
+    return `${Engine.rankLabel(card.rank)}${SUIT_SYMBOL[card.suit] || ""}`;
+  }
+
   const WRONG_MOVE_PENALTY = 25;
   const CARD_SCORE = 10;
   const PEAK_BONUS = 15;
@@ -442,6 +447,7 @@
       this.anStepLabelEl = el.querySelector("#an-step-label");
       this.anActionTextEl = el.querySelector("#an-action-text");
       this.anVerdictTextEl = el.querySelector("#an-verdict-text");
+      this.anBetterTextEl = el.querySelector("#an-better-text");
       this.anSolverTextEl = el.querySelector("#an-solver-text");
       this.anSliderEl = el.querySelector("#an-slider");
 
@@ -511,12 +517,17 @@
 
     describeAction(entry) {
       if (entry.action === "start") return "Startaufstellung";
-      if (entry.action === "play") return `Karte gespielt: ${entry.slotId}`;
-      if (entry.action === "bonus") return "Combo-Bonus: Karte automatisch aufgedeckt";
+      if (entry.action === "play") {
+        const card = this.boardCardsFixed[Engine.SLOT_INDEX[entry.slotId]];
+        return `Karte gespielt: ${entry.slotId} (${cardLabel(card)})`;
+      }
+      if (entry.action === "bonus") {
+        const card = entry.bonus[entry.bonus.length - 1];
+        return `Combo-Bonus: Karte automatisch aufgedeckt (${cardLabel(card)})`;
+      }
       if (entry.action === "draw") {
-        return entry.missed
-          ? "Vom Stapel gezogen (ein Zug wäre möglich gewesen)"
-          : "Vom Stapel gezogen";
+        const base = `Vom Stapel gezogen (${cardLabel(entry.active)})`;
+        return entry.missed ? `${base} — ein Zug wäre möglich gewesen` : base;
       }
       return entry.action;
     }
@@ -531,6 +542,7 @@
       const prevResult = idx > 0 ? this.analysisResults[idx - 1] : null;
 
       this.anVerdictTextEl.className = "";
+      this.anBetterTextEl.textContent = "";
       if (idx === 0) {
         this.anVerdictTextEl.textContent = "";
       } else if (entry.action === "bonus") {
@@ -545,6 +557,16 @@
       } else if (result.solvable === false) {
         this.anVerdictTextEl.textContent = "❌ Fehler – Gewinnchance verspielt";
         this.anVerdictTextEl.classList.add("bad");
+        // prevResult.solvable is true here (checked above), so it always had
+        // a move that would have kept the game winnable — show it.
+        const betterMove = prevResult.move;
+        if (betterMove && betterMove.type === "play") {
+          const card = this.boardCardsFixed[betterMove.idx];
+          this.anBetterTextEl.textContent =
+            `💡 Besser gewesen wäre: ${Engine.TOPOLOGY[betterMove.idx].id} (${cardLabel(card)}) spielen`;
+        } else if (betterMove) {
+          this.anBetterTextEl.textContent = "💡 Besser gewesen wäre: vom Stapel ziehen";
+        }
       } else {
         this.anVerdictTextEl.textContent = "❓ Unsicher";
         this.anVerdictTextEl.classList.add("neutral");
@@ -555,7 +577,8 @@
         const mv = result.move;
         if (mv && mv.type === "play") {
           highlightIdx = mv.idx;
-          this.anSolverTextEl.textContent = `Gewinnbar — nächster Zug: Karte ${Engine.TOPOLOGY[mv.idx].id}`;
+          const card = this.boardCardsFixed[mv.idx];
+          this.anSolverTextEl.textContent = `Gewinnbar — nächster Zug: ${Engine.TOPOLOGY[mv.idx].id} (${cardLabel(card)})`;
         } else {
           this.anSolverTextEl.textContent = "Gewinnbar — nächster Zug: vom Stapel ziehen";
         }
