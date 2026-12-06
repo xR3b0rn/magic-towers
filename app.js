@@ -442,6 +442,7 @@
       this.anTotalMovesEl = el.querySelector("#an-total-moves");
       this.anMissedEl = el.querySelector("#an-missed");
       this.anMistakesEl = el.querySelector("#an-mistakes");
+      this.anAccuracyEl = el.querySelector("#an-accuracy");
       this.anComboEl = el.querySelector("#an-combo");
       this.anScoreEl = el.querySelector("#an-score");
       this.anStepLabelEl = el.querySelector("#an-step-label");
@@ -450,9 +451,14 @@
       this.anBetterTextEl = el.querySelector("#an-better-text");
       this.anSolverTextEl = el.querySelector("#an-solver-text");
       this.anSliderEl = el.querySelector("#an-slider");
+      this.anMistakeMarksEl = el.querySelector("#an-mistake-marks");
+      this.anPrevMistakeEl = el.querySelector("#an-prev-mistake");
+      this.anNextMistakeEl = el.querySelector("#an-next-mistake");
 
       el.querySelector("#an-prev").addEventListener("click", () => this.stepAnalysis(-1));
       el.querySelector("#an-next").addEventListener("click", () => this.stepAnalysis(1));
+      this.anPrevMistakeEl.addEventListener("click", () => this.jumpToMistake(-1));
+      this.anNextMistakeEl.addEventListener("click", () => this.jumpToMistake(1));
       this.anSliderEl.addEventListener("input", () => {
         this.renderAnalysisStep(parseInt(this.anSliderEl.value, 10));
       });
@@ -480,11 +486,31 @@
       // excluded from the mistake count even if they happen to end the
       // winning line — there was nothing to choose there.
       let mistakes = 0;
+      let decidable = 0;
+      const mistakeIndices = [];
       for (let i = 1; i < results.length; i++) {
         if (this.history[i].action === "bonus") continue;
-        if (results[i - 1].solvable === true && results[i].solvable === false) mistakes++;
+        decidable++;
+        if (results[i - 1].solvable === true && results[i].solvable === false) {
+          mistakes++;
+          mistakeIndices.push(i);
+        }
       }
       this.analysisMistakes = mistakes;
+      this.mistakeIndices = mistakeIndices;
+      this.analysisAccuracy = decidable > 0 ? Math.round(((decidable - mistakes) / decidable) * 100) : 100;
+    }
+
+    renderMistakeMarks() {
+      this.anMistakeMarksEl.innerHTML = "";
+      const last = this.history.length - 1;
+      if (last <= 0) return;
+      for (const idx of this.mistakeIndices) {
+        const mark = document.createElement("div");
+        mark.className = "mark";
+        mark.style.left = (idx / last) * 100 + "%";
+        this.anMistakeMarksEl.appendChild(mark);
+      }
     }
 
     openAnalysis() {
@@ -504,6 +530,8 @@
       setTimeout(() => {
         this.computeAnalysis();
         this.anMistakesEl.textContent = String(this.analysisMistakes);
+        this.anAccuracyEl.textContent = this.analysisAccuracy + "%";
+        this.renderMistakeMarks();
         this.anLoadingEl.classList.add("hidden");
         this.renderAnalysisStep(this.history.length - 1);
       }, 10);
@@ -513,6 +541,23 @@
       const next = Math.max(0, Math.min(this.history.length - 1, parseInt(this.anSliderEl.value, 10) + delta));
       this.anSliderEl.value = String(next);
       this.renderAnalysisStep(next);
+    }
+
+    jumpToMistake(direction) {
+      const current = this.currentAnalysisIdx || 0;
+      let target = null;
+      if (direction < 0) {
+        for (let i = this.mistakeIndices.length - 1; i >= 0; i--) {
+          if (this.mistakeIndices[i] < current) { target = this.mistakeIndices[i]; break; }
+        }
+      } else {
+        for (let i = 0; i < this.mistakeIndices.length; i++) {
+          if (this.mistakeIndices[i] > current) { target = this.mistakeIndices[i]; break; }
+        }
+      }
+      if (target === null) return;
+      this.anSliderEl.value = String(target);
+      this.renderAnalysisStep(target);
     }
 
     describeAction(entry) {
@@ -590,6 +635,10 @@
 
       this.renderMiniBoard(entry.cleared, highlightIdx);
       this.currentAnalysisIdx = idx;
+
+      const mistakes = this.mistakeIndices || [];
+      this.anPrevMistakeEl.disabled = !mistakes.some((m) => m < idx);
+      this.anNextMistakeEl.disabled = !mistakes.some((m) => m > idx);
     }
 
     renderMiniBoard(clearedMask, highlightIdx) {

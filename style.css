@@ -287,6 +287,11 @@ footer {
 #an-better-text { margin: 0 0 4px; min-height: 16px; font-size: 13px; font-weight: 600; color: #4ea8ff; }
 #an-solver-text { margin: 0; min-height: 20px; font-size: 14px; color: var(--accent); }
 
+#an-slider-wrap {
+  position: relative;
+  padding-top: 10px;
+}
+
 #an-slider {
   width: 100%;
   -webkit-appearance: none;
@@ -310,6 +315,42 @@ footer {
   border: none;
   border-radius: 50%;
   background: var(--accent);
+}
+
+#an-mistake-marks {
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  top: 10px;
+  height: 4px;
+  pointer-events: none;
+}
+#an-mistake-marks .mark {
+  position: absolute;
+  top: -5px;
+  width: 3px;
+  height: 14px;
+  background: var(--danger);
+  border-radius: 2px;
+  transform: translateX(-50%);
+}
+
+.mistake-nav {
+  display: flex;
+  gap: 8px;
+}
+.mistake-nav button {
+  flex: 1;
+  background: rgba(229,72,77,0.12);
+  border: 1px solid rgba(229,72,77,0.4);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 4px;
+  border-radius: 999px;
+}
+.mistake-nav button:disabled {
+  opacity: 0.3;
 }
 
 .analysis-nav {

@@ -72,6 +72,7 @@
         <div class="stat"><span class="label">Züge</span><span class="value" id="an-total-moves">0</span></div>
         <div class="stat"><span class="label">Verpasst</span><span class="value" id="an-missed">0</span></div>
         <div class="stat"><span class="label">Fehler</span><span class="value" id="an-mistakes">0</span></div>
+        <div class="stat"><span class="label">Genauigkeit</span><span class="value" id="an-accuracy">100%</span></div>
         <div class="stat"><span class="label">Beste Combo</span><span class="value" id="an-combo">0</span></div>
         <div class="stat right"><span class="label">Endscore</span><span class="value" id="an-score">0</span></div>
       </div>
@@ -89,7 +90,15 @@
         <p id="an-solver-text"></p>
       </div>
 
-      <input type="range" id="an-slider" min="0" max="0" value="0" />
+      <div id="an-slider-wrap">
+        <input type="range" id="an-slider" min="0" max="0" value="0" />
+        <div id="an-mistake-marks"></div>
+      </div>
+
+      <div class="mistake-nav">
+        <button id="an-prev-mistake">◀ Vorheriger Fehler</button>
+        <button id="an-next-mistake">Nächster Fehler ▶</button>
+      </div>
 
       <div class="analysis-nav">
         <button id="an-prev" class="icon-button" aria-label="Zurück">‹</button>
