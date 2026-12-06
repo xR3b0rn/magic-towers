@@ -187,7 +187,6 @@ footer {
   pointer-events: none;
   z-index: 999;
   will-change: transform;
-  transition: transform 0.32s cubic-bezier(.3,.6,.4,1);
 }
 .stock-count {
   position: absolute;

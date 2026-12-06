@@ -321,6 +321,20 @@
       const boardDiv = this.boardEl.querySelector(`[data-id="${slotId}"]`);
       const fromRect = boardDiv ? boardDiv.getBoundingClientRect() : null;
 
+      // The played card always ends up as the new active (leftmost) card,
+      // no matter which waste-fan card it actually matched against — but
+      // the flight should visibly pass through whichever card it matched,
+      // so a match against a bonus card doesn't look like it teleported
+      // straight past it. Find that slot's current (pre-render) position.
+      let matchedWasteIndex = 0;
+      if (!Engine.isNeighbor(slot.card, this.activeCard)) {
+        for (let i = 0; i < this.bonusCards.length; i++) {
+          if (Engine.isNeighbor(slot.card, this.bonusCards[i])) { matchedWasteIndex = i + 1; break; }
+        }
+      }
+      const matchedEl = this.wasteFanEl.children[matchedWasteIndex];
+      const viaRect = matchedWasteIndex > 0 && matchedEl ? matchedEl.getBoundingClientRect() : null;
+
       this.activeCard = slot.card;
       slot.cleared = true;
       this.streak += 1;
@@ -333,7 +347,7 @@
       this.renderPiles();
       this.renderStats();
       this.refreshBoardState();
-      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(slot.card), "active");
+      this.flyToActive(fromRect, this.wasteFanEl.children[0], Engine.assetName(slot.card), "active", viaRect);
 
       if (!this.checkEnd()) {
         this.maybeTriggerComboBonus();
@@ -386,7 +400,11 @@
     // current when IT started — camps on top of the real, already-updated
     // card underneath until its own timeout finally removes it. Only one
     // ghost per channel is allowed to be in flight at a time.
-    flyToActive(fromRect, destEl, imgSrc, channel) {
+    // `viaRect`, when given, is an intermediate waypoint the flight passes
+    // through before settling at `destEl` — used when a played card matched
+    // a bonus card rather than the active one, so the flight visibly visits
+    // the card it matched instead of appearing to skip straight past it.
+    flyToActive(fromRect, destEl, imgSrc, channel, viaRect) {
       if (!fromRect || !destEl) return;
       this._flightGhosts = this._flightGhosts || {};
       if (channel && this._flightGhosts[channel]) {
@@ -401,29 +419,34 @@
       // Position/size are set once to the final (destination) geometry and
       // never touched again — only `transform` animates, which the browser
       // can run on the compositor without re-running layout every frame.
-      // Animating left/top/width/height instead (the previous approach)
-      // forces a layout pass per frame, which is what made it stutter.
       ghost.style.left = toRect.left + "px";
       ghost.style.top = toRect.top + "px";
       ghost.style.width = toRect.width + "px";
       ghost.style.height = toRect.height + "px";
-
-      const dx = fromRect.left - toRect.left;
-      const dy = fromRect.top - toRect.top;
-      const sx = fromRect.width / toRect.width;
-      const sy = fromRect.height / toRect.height;
       ghost.style.transformOrigin = "top left";
-      ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+
+      const transformFor = (rect) => {
+        const dx = rect.left - toRect.left;
+        const dy = rect.top - toRect.top;
+        const sx = rect.width / toRect.width;
+        const sy = rect.height / toRect.height;
+        return `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+      };
+
+      const keyframes = viaRect
+        ? [
+            { transform: transformFor(fromRect), offset: 0 },
+            { transform: transformFor(viaRect), offset: 0.55 },
+            { transform: "translate(0, 0) scale(1, 1)", offset: 1 },
+          ]
+        : [
+            { transform: transformFor(fromRect), offset: 0 },
+            { transform: "translate(0, 0) scale(1, 1)", offset: 1 },
+          ];
 
       document.body.appendChild(ghost);
-      // Two rAFs: the first lets the browser paint the start transform above;
-      // only then do we change it, so the transition has a real start frame
-      // to animate from instead of possibly collapsing start+end into one.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          ghost.style.transform = "translate(0, 0) scale(1, 1)";
-        });
-      });
+      ghost.animate(keyframes, { duration: 350, easing: "ease-out", fill: "forwards" });
+
       setTimeout(() => {
         ghost.remove();
         if (channel && this._flightGhosts[channel] === ghost) delete this._flightGhosts[channel];
