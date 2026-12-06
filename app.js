@@ -61,6 +61,7 @@
       this.overlayEl = el.querySelector("#overlay");
       this.overlayTitleEl = el.querySelector("#overlay-title");
       this.overlayScoreEl = el.querySelector("#overlay-score");
+      this.overlayAccuracyEl = el.querySelector("#overlay-accuracy");
       this.setupEl = el.querySelector("#setup");
       this.timeSliderEl = el.querySelector("#time-slider");
       this.timeSliderValueEl = el.querySelector("#time-slider-value");
@@ -157,6 +158,7 @@
 
       this.history = [];
       this.pushHistory("start", null, false);
+      this.analysisReady = false;
 
       this.overlayEl.classList.add("hidden");
       this.renderBoard();
@@ -544,7 +546,17 @@
       clearInterval(this.timerHandle);
       this.overlayTitleEl.textContent = won ? "🏆 Towers mastered!" : "⏳ Time's up";
       this.overlayScoreEl.textContent = `Score: ${this.score}`;
+      this.overlayAccuracyEl.textContent = "Accuracy: …";
       this.overlayEl.classList.remove("hidden");
+
+      // Compute right away (deferred so the overlay paints first) instead
+      // of waiting for "Analyze game" to be clicked, so accuracy is visible
+      // immediately. openAnalysis() reuses this result via analysisReady
+      // instead of re-solving the whole game a second time.
+      setTimeout(() => {
+        this.computeAnalysis();
+        this.overlayAccuracyEl.textContent = `Accuracy: ${this.analysisAccuracy}%`;
+      }, 10);
     }
 
     // --- Post-game analysis ---
@@ -631,7 +643,11 @@
       this.mistakeIndices = mistakeIndices;
       this.analysisInefficient = inefficient;
       this.inefficientIndices = inefficientIndices;
-      this.analysisAccuracy = decidable > 0 ? Math.round(((decidable - mistakes) / decidable) * 100) : 100;
+      // 100% requires a truly perfect game — every decision both kept the
+      // win possible AND was the fastest available move. A game with zero
+      // mistakes but some slower-than-necessary moves is not 100%: it
+      // didn't take the minimum number of moves to win.
+      this.analysisAccuracy = decidable > 0 ? Math.round(((decidable - mistakes - inefficient) / decidable) * 100) : 100;
 
       // Missed moves (drew from stock despite a legal play existing) are
       // worth jumping to as well as real mistakes and inefficient moves —
@@ -656,6 +672,7 @@
         timedDecisions++;
       }
       this.analysisAvgSeconds = timedDecisions > 0 ? totalSeconds / timedDecisions : 0;
+      this.analysisReady = true;
     }
 
     renderMistakeMarks() {
@@ -689,9 +706,7 @@
       this.anSliderEl.max = String(this.history.length - 1);
       this.anSliderEl.value = String(this.history.length - 1);
 
-      // Defer so the loading overlay paints before the (synchronous) solve pass.
-      setTimeout(() => {
-        this.computeAnalysis();
+      const showResults = () => {
         this.anMistakesEl.textContent = String(this.analysisMistakes);
         this.anInefficientEl.textContent = String(this.analysisInefficient);
         this.anAccuracyEl.textContent = this.analysisAccuracy + "%";
@@ -699,7 +714,20 @@
         this.renderMistakeMarks();
         this.anLoadingEl.classList.add("hidden");
         this.renderAnalysisStep(this.history.length - 1);
-      }, 10);
+      };
+
+      // endGame() already kicks off the same solve in the background so
+      // accuracy is visible right away on the end-game overlay — reuse it
+      // here instead of solving the whole game a second time.
+      if (this.analysisReady) {
+        showResults();
+      } else {
+        // Defer so the loading overlay paints before the (synchronous) solve pass.
+        setTimeout(() => {
+          this.computeAnalysis();
+          showResults();
+        }, 10);
+      }
     }
 
     stepAnalysis(delta) {

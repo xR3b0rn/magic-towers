@@ -1,4 +1,4 @@
-const CACHE_NAME = "magic-towers-v25";
+const CACHE_NAME = "magic-towers-v26";
 // Every card image is precached up front — without this, the first time a
 // given rank/suit shows up in a session, the waste-fan/board img has to
 // wait on a network fetch before it has anything to display, which looked
