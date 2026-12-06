@@ -83,6 +83,15 @@ header {
   transform: translate(-50%, -50%) scale(1.08);
 }
 
+.card.hint {
+  box-shadow: 0 0 0 3px #4ea8ff, 0 0 18px 4px rgba(78,168,255,0.7);
+  animation: hint-pulse 0.6s ease-in-out 2;
+}
+@keyframes hint-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.07); }
+}
+
 .card.cleared {
   opacity: 0;
   pointer-events: none;
@@ -114,6 +123,9 @@ footer {
 }
 .pile-card-wrap.bonus-flash img {
   box-shadow: 0 0 0 3px var(--accent), 0 0 16px 4px rgba(245,200,75,0.8);
+}
+.pile-card-wrap.hint-flash img {
+  box-shadow: 0 0 0 3px #4ea8ff, 0 0 16px 4px rgba(78,168,255,0.7);
 }
 .stock-count {
   position: absolute;
@@ -427,6 +439,26 @@ footer {
   border-radius: 999px;
   white-space: nowrap;
   z-index: 5;
+}
+
+.hint-toast {
+  pointer-events: none;
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  background: rgba(78,168,255,0.92);
+  color: #04131f;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+  z-index: 15;
+  transition: opacity 0.2s ease;
+}
+.hint-toast.hidden {
+  display: none;
 }
 
 /* --- Landscape: this game's board is wide (3 towers), so put the stat

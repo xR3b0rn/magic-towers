@@ -21,6 +21,8 @@
   const COMBO_INTERVAL = 3;
   const BONUS_SCORE = 5;
 
+  const HINT_PENALTY = 20;
+
   const BOARD_SIZE = Engine.TOPOLOGY.length; // 28
   const DECK_SIZE = 52;
 
@@ -58,6 +60,8 @@
       this.overlayEl = el.querySelector("#overlay");
       this.overlayTitleEl = el.querySelector("#overlay-title");
       this.overlayScoreEl = el.querySelector("#overlay-score");
+      this.hintBtn = el.querySelector("#hint-btn");
+      this.hintToastEl = el.querySelector("#hint-toast");
       this.setupEl = el.querySelector("#setup");
       this.timeSliderEl = el.querySelector("#time-slider");
       this.timeSliderValueEl = el.querySelector("#time-slider-value");
@@ -69,6 +73,7 @@
       el.querySelector("#restart-btn").addEventListener("click", () => this.openSetup());
       el.querySelector("#overlay-restart").addEventListener("click", () => this.openSetup());
       el.querySelector("#overlay-analysis").addEventListener("click", () => this.openAnalysis());
+      this.hintBtn.addEventListener("click", () => this.showHint());
       el.querySelector("#setup-start").addEventListener("click", () => {
         this.setupEl.classList.add("hidden");
         this.start();
@@ -312,6 +317,58 @@
       if (!this.wasteWrapEl) return;
       this.wasteWrapEl.classList.add("bonus-flash");
       setTimeout(() => this.wasteWrapEl.classList.remove("bonus-flash"), 500);
+    }
+
+    showHintToast(text) {
+      this.hintToastEl.textContent = text;
+      this.hintToastEl.classList.remove("hidden");
+      clearTimeout(this.hintToastTimer);
+      this.hintToastTimer = setTimeout(() => this.hintToastEl.classList.add("hidden"), 2200);
+    }
+
+    showHint() {
+      if (this.status !== "playing" || this.hintPending) return;
+      this.hintPending = true;
+      this.showHintToast("Grübel …");
+
+      const state = { cleared: this.computeClearedMask(), stockPtr: this.stockConsumed, waste: this.waste };
+      // Defer so the "Grübel …" toast paints before the (synchronous) solve.
+      setTimeout(() => {
+        const result = Engine.solveFrom(state, this.boardCardsFixed, this.stockSequence);
+        this.hintPending = false;
+
+        if (result.solvable === false) {
+          this.showHintToast("Keine Gewinnmöglichkeit mehr");
+          return;
+        }
+        if (result.solvable === "unknown") {
+          this.showHintToast("Zu komplex zum Berechnen");
+          return;
+        }
+
+        this.score = Math.max(0, this.score - HINT_PENALTY);
+        this.renderStats();
+
+        const mv = result.move;
+        if (mv && mv.type === "play") {
+          const slotId = Engine.TOPOLOGY[mv.idx].id;
+          const div = this.boardEl.querySelector(`[data-id="${slotId}"]`);
+          if (div) {
+            div.classList.add("hint");
+            setTimeout(() => div.classList.remove("hint"), 1300);
+          }
+          this.showHintToast(`Tipp: diese Karte spielen (−${HINT_PENALTY})`);
+        } else {
+          if (this.wasteWrapEl) {
+            const stockWrap = this.wasteWrapEl.closest("footer").querySelector("#stock-pile .pile-card-wrap");
+            if (stockWrap) {
+              stockWrap.classList.add("hint-flash");
+              setTimeout(() => stockWrap.classList.remove("hint-flash"), 1300);
+            }
+          }
+          this.showHintToast(`Tipp: vom Stapel ziehen (−${HINT_PENALTY})`);
+        }
+      }, 10);
     }
 
     checkTowers() {
