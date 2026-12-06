@@ -59,7 +59,7 @@ header {
    they visually rest on top of the two cards below them. */
 .card {
   position: absolute;
-  width: 12.5%;
+  width: 14%;
   aspect-ratio: 54 / 76;
   transform: translate(-50%, -50%);
   border-radius: 10%;
@@ -72,6 +72,10 @@ header {
   height: 100%;
   display: block;
   border-radius: 10%;
+  /* The card assets are small (64x64) pixel art — scale them with crisp
+     edges instead of the browser's default smoothing, which turns the
+     already-small rank/suit glyphs into a blurry mush at larger sizes. */
+  image-rendering: pixelated;
 }
 
 .card.invalid {
@@ -151,7 +155,7 @@ footer {
 
 .pile-card-wrap {
   position: relative;
-  width: 60px;
+  width: 72px;
   aspect-ratio: 54 / 76;
 }
 .pile-card-wrap img {
@@ -160,6 +164,7 @@ footer {
   border-radius: 10%;
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
   display: block;
+  image-rendering: pixelated;
 }
 /* Active cards sit side by side, never overlapping, so every one of the
    (up to 3) open cards stays fully readable. */
@@ -169,11 +174,12 @@ footer {
   gap: 4px;
 }
 .waste-fan img {
-  width: 60px;
+  width: 72px;
   aspect-ratio: 54 / 76;
   border-radius: 10%;
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
   display: block;
+  image-rendering: pixelated;
 }
 .waste-fan img.bonus-flash {
   box-shadow: 0 0 0 3px var(--accent), 0 0 16px 4px rgba(245,200,75,0.8);
@@ -190,6 +196,7 @@ footer {
   pointer-events: none;
   z-index: 999;
   will-change: transform;
+  image-rendering: pixelated;
 }
 .stock-count {
   position: absolute;
