@@ -21,8 +21,6 @@
   const COMBO_INTERVAL = 3;
   const BONUS_SCORE = 5;
 
-  const HINT_PENALTY = 20;
-
   const BOARD_SIZE = Engine.TOPOLOGY.length; // 28
   const DECK_SIZE = 52;
 
@@ -60,8 +58,6 @@
       this.overlayEl = el.querySelector("#overlay");
       this.overlayTitleEl = el.querySelector("#overlay-title");
       this.overlayScoreEl = el.querySelector("#overlay-score");
-      this.hintBtn = el.querySelector("#hint-btn");
-      this.hintToastEl = el.querySelector("#hint-toast");
       this.setupEl = el.querySelector("#setup");
       this.timeSliderEl = el.querySelector("#time-slider");
       this.timeSliderValueEl = el.querySelector("#time-slider-value");
@@ -73,7 +69,6 @@
       el.querySelector("#restart-btn").addEventListener("click", () => this.openSetup());
       el.querySelector("#overlay-restart").addEventListener("click", () => this.openSetup());
       el.querySelector("#overlay-analysis").addEventListener("click", () => this.openAnalysis());
-      this.hintBtn.addEventListener("click", () => this.showHint());
       el.querySelector("#setup-start").addEventListener("click", () => {
         this.setupEl.classList.add("hidden");
         this.start();
@@ -319,58 +314,6 @@
       setTimeout(() => this.wasteWrapEl.classList.remove("bonus-flash"), 500);
     }
 
-    showHintToast(text) {
-      this.hintToastEl.textContent = text;
-      this.hintToastEl.classList.remove("hidden");
-      clearTimeout(this.hintToastTimer);
-      this.hintToastTimer = setTimeout(() => this.hintToastEl.classList.add("hidden"), 2200);
-    }
-
-    showHint() {
-      if (this.status !== "playing" || this.hintPending) return;
-      this.hintPending = true;
-      this.showHintToast("Grübel …");
-
-      const state = { cleared: this.computeClearedMask(), stockPtr: this.stockConsumed, waste: this.waste };
-      // Defer so the "Grübel …" toast paints before the (synchronous) solve.
-      setTimeout(() => {
-        const result = Engine.solveFrom(state, this.boardCardsFixed, this.stockSequence);
-        this.hintPending = false;
-
-        if (result.solvable === false) {
-          this.showHintToast("Keine Gewinnmöglichkeit mehr");
-          return;
-        }
-        if (result.solvable === "unknown") {
-          this.showHintToast("Zu komplex zum Berechnen");
-          return;
-        }
-
-        this.score = Math.max(0, this.score - HINT_PENALTY);
-        this.renderStats();
-
-        const mv = result.move;
-        if (mv && mv.type === "play") {
-          const slotId = Engine.TOPOLOGY[mv.idx].id;
-          const div = this.boardEl.querySelector(`[data-id="${slotId}"]`);
-          if (div) {
-            div.classList.add("hint");
-            setTimeout(() => div.classList.remove("hint"), 1300);
-          }
-          this.showHintToast(`Tipp: diese Karte spielen (−${HINT_PENALTY})`);
-        } else {
-          if (this.wasteWrapEl) {
-            const stockWrap = this.wasteWrapEl.closest("footer").querySelector("#stock-pile .pile-card-wrap");
-            if (stockWrap) {
-              stockWrap.classList.add("hint-flash");
-              setTimeout(() => stockWrap.classList.remove("hint-flash"), 1300);
-            }
-          }
-          this.showHintToast(`Tipp: vom Stapel ziehen (−${HINT_PENALTY})`);
-        }
-      }, 10);
-    }
-
     checkTowers() {
       const groups = { left: Engine.LEFT_TOWER, middle: Engine.MIDDLE_TOWER, right: Engine.RIGHT_TOWER };
       for (const [name, idxs] of Object.entries(groups)) {
@@ -428,12 +371,15 @@
     setupAnalysisUI(el) {
       this.analysisEl = el.querySelector("#analysis");
       this.anBoardEl = el.querySelector("#analysis-board");
+      this.anLoadingEl = el.querySelector("#analysis-loading");
       this.anTotalMovesEl = el.querySelector("#an-total-moves");
       this.anMissedEl = el.querySelector("#an-missed");
+      this.anMistakesEl = el.querySelector("#an-mistakes");
       this.anComboEl = el.querySelector("#an-combo");
       this.anScoreEl = el.querySelector("#an-score");
       this.anStepLabelEl = el.querySelector("#an-step-label");
       this.anActionTextEl = el.querySelector("#an-action-text");
+      this.anVerdictTextEl = el.querySelector("#an-verdict-text");
       this.anSolverTextEl = el.querySelector("#an-solver-text");
       this.anSliderEl = el.querySelector("#an-slider");
 
@@ -442,7 +388,6 @@
       this.anSliderEl.addEventListener("input", () => {
         this.renderAnalysisStep(parseInt(this.anSliderEl.value, 10));
       });
-      el.querySelector("#an-solve").addEventListener("click", () => this.runSolverForCurrentStep());
       el.querySelector("#an-new-game").addEventListener("click", () => this.openSetup());
       el.querySelector("#an-close").addEventListener("click", () => {
         this.analysisEl.classList.add("hidden");
@@ -450,9 +395,34 @@
       });
     }
 
+    // Solves every recorded state once (from the end of the game backward,
+    // sharing one memo table so later/larger solves reuse earlier work) so
+    // stepping through the analysis view needs no further computation.
+    computeAnalysis() {
+      const memo = new Map();
+      const results = new Array(this.history.length);
+      for (let i = this.history.length - 1; i >= 0; i--) {
+        const entry = this.history[i];
+        const state = { cleared: entry.cleared, stockPtr: entry.stockPtr, waste: entry.waste };
+        results[i] = Engine.solveFrom(state, this.boardCardsFixed, this.stockSequence, undefined, memo);
+      }
+      this.analysisResults = results;
+
+      // Combo-bonus reveals are automatic, not a player decision, so they're
+      // excluded from the mistake count even if they happen to end the
+      // winning line — there was nothing to choose there.
+      let mistakes = 0;
+      for (let i = 1; i < results.length; i++) {
+        if (this.history[i].action === "bonus") continue;
+        if (results[i - 1].solvable === true && results[i].solvable === false) mistakes++;
+      }
+      this.analysisMistakes = mistakes;
+    }
+
     openAnalysis() {
       this.overlayEl.classList.add("hidden");
       this.analysisEl.classList.remove("hidden");
+      this.anLoadingEl.classList.remove("hidden");
 
       this.anTotalMovesEl.textContent = String(this.history.length - 1);
       this.anMissedEl.textContent = String(this.missedMoves);
@@ -461,7 +431,14 @@
 
       this.anSliderEl.max = String(this.history.length - 1);
       this.anSliderEl.value = String(this.history.length - 1);
-      this.renderAnalysisStep(this.history.length - 1);
+
+      // Defer so the loading overlay paints before the (synchronous) solve pass.
+      setTimeout(() => {
+        this.computeAnalysis();
+        this.anMistakesEl.textContent = String(this.analysisMistakes);
+        this.anLoadingEl.classList.add("hidden");
+        this.renderAnalysisStep(this.history.length - 1);
+      }, 10);
     }
 
     stepAnalysis(delta) {
@@ -482,12 +459,50 @@
       return entry.action;
     }
 
-    renderAnalysisStep(idx, highlightIdx) {
+    renderAnalysisStep(idx) {
       const entry = this.history[idx];
       this.anStepLabelEl.textContent = `Zug ${idx} / ${this.history.length - 1}`;
       this.anActionTextEl.textContent = this.describeAction(entry);
       this.anActionTextEl.classList.toggle("missed", !!entry.missed);
-      this.anSolverTextEl.textContent = "";
+
+      const result = this.analysisResults[idx];
+      const prevResult = idx > 0 ? this.analysisResults[idx - 1] : null;
+
+      this.anVerdictTextEl.className = "";
+      if (idx === 0) {
+        this.anVerdictTextEl.textContent = "";
+      } else if (entry.action === "bonus") {
+        this.anVerdictTextEl.textContent = "➖ Automatischer Bonuszug (keine Spielerentscheidung)";
+        this.anVerdictTextEl.classList.add("neutral");
+      } else if (prevResult.solvable !== true) {
+        this.anVerdictTextEl.textContent = "➖ Position war bereits nicht mehr gewinnbar";
+        this.anVerdictTextEl.classList.add("neutral");
+      } else if (result.solvable === true) {
+        this.anVerdictTextEl.textContent = "✅ Gewinnchance erhalten";
+        this.anVerdictTextEl.classList.add("good");
+      } else if (result.solvable === false) {
+        this.anVerdictTextEl.textContent = "❌ Fehler – Gewinnchance verspielt";
+        this.anVerdictTextEl.classList.add("bad");
+      } else {
+        this.anVerdictTextEl.textContent = "❓ Unsicher";
+        this.anVerdictTextEl.classList.add("neutral");
+      }
+
+      let highlightIdx;
+      if (result.solvable === true) {
+        const mv = result.move;
+        if (mv && mv.type === "play") {
+          highlightIdx = mv.idx;
+          this.anSolverTextEl.textContent = `Gewinnbar — nächster Zug: Karte ${Engine.TOPOLOGY[mv.idx].id}`;
+        } else {
+          this.anSolverTextEl.textContent = "Gewinnbar — nächster Zug: vom Stapel ziehen";
+        }
+      } else if (result.solvable === false) {
+        this.anSolverTextEl.textContent = "Nicht mehr gewinnbar";
+      } else {
+        this.anSolverTextEl.textContent = `Unsicher (zu viele Zustände, ${result.nodesExplored} geprüft)`;
+      }
+
       this.renderMiniBoard(entry.cleared, highlightIdx);
       this.currentAnalysisIdx = idx;
     }
@@ -514,32 +529,6 @@
       }
     }
 
-    runSolverForCurrentStep() {
-      const idx = this.currentAnalysisIdx;
-      const entry = this.history[idx];
-      this.anSolverTextEl.textContent = "Analysiere …";
-
-      const state = { cleared: entry.cleared, stockPtr: entry.stockPtr, waste: entry.waste };
-      // Defer so the "Analysiere …" text paints before the (synchronous) solve.
-      setTimeout(() => {
-        const result = Engine.solveFrom(state, this.boardCardsFixed, this.stockSequence);
-        if (result.solvable === true) {
-          const mv = result.move;
-          if (mv && mv.type === "play") {
-            const slotId = Engine.TOPOLOGY[mv.idx].id;
-            this.anSolverTextEl.textContent = `Gewinnbar — nächster Zug: Karte ${slotId}`;
-            this.renderMiniBoard(entry.cleared, mv.idx);
-          } else {
-            this.anSolverTextEl.textContent = "Gewinnbar — nächster Zug: vom Stapel ziehen";
-            this.renderMiniBoard(entry.cleared);
-          }
-        } else if (result.solvable === false) {
-          this.anSolverTextEl.textContent = "Nicht mehr gewinnbar";
-        } else {
-          this.anSolverTextEl.textContent = `Unsicher (zu viele Zustände, ${result.nodesExplored} geprüft)`;
-        }
-      }, 10);
-    }
   }
 
   window.addEventListener("DOMContentLoaded", () => {

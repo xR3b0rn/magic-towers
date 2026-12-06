@@ -83,15 +83,6 @@ header {
   transform: translate(-50%, -50%) scale(1.08);
 }
 
-.card.hint {
-  box-shadow: 0 0 0 3px #4ea8ff, 0 0 18px 4px rgba(78,168,255,0.7);
-  animation: hint-pulse 0.6s ease-in-out 2;
-}
-@keyframes hint-pulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); }
-  50% { transform: translate(-50%, -50%) scale(1.07); }
-}
-
 .card.cleared {
   opacity: 0;
   pointer-events: none;
@@ -123,9 +114,6 @@ footer {
 }
 .pile-card-wrap.bonus-flash img {
   box-shadow: 0 0 0 3px var(--accent), 0 0 16px 4px rgba(245,200,75,0.8);
-}
-.pile-card-wrap.hint-flash img {
-  box-shadow: 0 0 0 3px #4ea8ff, 0 0 16px 4px rgba(78,168,255,0.7);
 }
 .stock-count {
   position: absolute;
@@ -222,10 +210,11 @@ footer {
 
 .analysis-stats {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
 }
-.analysis-stats .stat { min-width: 0; }
+.analysis-stats .stat { min-width: 56px; }
 
 #analysis-board-wrap {
   position: relative;
@@ -242,6 +231,17 @@ footer {
 #analysis-board .card.suggested {
   box-shadow: 0 0 0 3px #4caf50, 0 2px 10px rgba(76,175,80,0.6);
 }
+#analysis-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5,7,12,0.7);
+  font-size: 14px;
+  color: rgba(255,255,255,0.8);
+}
+#analysis-loading.hidden { display: none; }
 
 .analysis-info { text-align: center; }
 #an-step-label {
@@ -252,6 +252,10 @@ footer {
 }
 #an-action-text { margin: 4px 0; font-size: 15px; font-weight: 600; }
 #an-action-text.missed { color: var(--danger); }
+#an-verdict-text { margin: 0 0 4px; min-height: 18px; font-size: 14px; font-weight: 700; }
+#an-verdict-text.good { color: #4caf50; }
+#an-verdict-text.bad { color: var(--danger); }
+#an-verdict-text.neutral { color: rgba(255,255,255,0.5); }
 #an-solver-text { margin: 0; min-height: 20px; font-size: 14px; color: var(--accent); }
 
 #an-slider {
@@ -283,19 +287,8 @@ footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 24px;
 }
-.analysis-nav #an-solve {
-  flex: 1;
-  background: var(--accent);
-  color: #1a1400;
-  border: none;
-  font-size: 15px;
-  font-weight: 700;
-  padding: 10px 0;
-  border-radius: 999px;
-}
-.analysis-nav #an-solve:active { opacity: 0.85; }
 
 .analysis-footer {
   display: flex;
@@ -439,26 +432,6 @@ footer {
   border-radius: 999px;
   white-space: nowrap;
   z-index: 5;
-}
-
-.hint-toast {
-  pointer-events: none;
-  position: fixed;
-  left: 50%;
-  top: 14px;
-  transform: translateX(-50%);
-  background: rgba(78,168,255,0.92);
-  color: #04131f;
-  font-size: 13px;
-  font-weight: 700;
-  padding: 8px 16px;
-  border-radius: 999px;
-  white-space: nowrap;
-  z-index: 15;
-  transition: opacity 0.2s ease;
-}
-.hint-toast.hidden {
-  display: none;
 }
 
 /* --- Landscape: this game's board is wide (3 towers), so put the stat

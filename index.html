@@ -56,11 +56,8 @@
       </div>
     </div>
 
-    <button class="icon-button" id="hint-btn" aria-label="Tipp">💡</button>
     <button class="icon-button" id="restart-btn" aria-label="Neustart">⟳</button>
   </footer>
-
-  <div class="hint-toast hidden" id="hint-toast"></div>
 
   <div id="overlay" class="hidden">
     <div class="overlay-card">
@@ -76,17 +73,20 @@
       <div class="analysis-stats">
         <div class="stat"><span class="label">Züge</span><span class="value" id="an-total-moves">0</span></div>
         <div class="stat"><span class="label">Verpasst</span><span class="value" id="an-missed">0</span></div>
+        <div class="stat"><span class="label">Fehler</span><span class="value" id="an-mistakes">0</span></div>
         <div class="stat"><span class="label">Beste Combo</span><span class="value" id="an-combo">0</span></div>
         <div class="stat right"><span class="label">Endscore</span><span class="value" id="an-score">0</span></div>
       </div>
 
       <div id="analysis-board-wrap">
         <div id="analysis-board"></div>
+        <div id="analysis-loading" class="hidden">Partie wird analysiert …</div>
       </div>
 
       <div class="analysis-info">
         <span id="an-step-label">Zug 0 / 0</span>
         <p id="an-action-text">Startaufstellung</p>
+        <p id="an-verdict-text"></p>
         <p id="an-solver-text"></p>
       </div>
 
@@ -94,7 +94,6 @@
 
       <div class="analysis-nav">
         <button id="an-prev" class="icon-button" aria-label="Zurück">‹</button>
-        <button id="an-solve">Zustand analysieren</button>
         <button id="an-next" class="icon-button" aria-label="Weiter">›</button>
       </div>
 

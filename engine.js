@@ -138,10 +138,12 @@ window.Engine = (function () {
   // Memoized DFS: is this state winnable, and if so, a move that keeps it so?
   // Monotonic state (cleared only grows, stockPtr only grows) makes this a DAG,
   // so memoization is sound. Bails out past `budget` explored nodes with
-  // solvable: 'unknown' rather than running unbounded.
-  function solveFrom(state, boardCards, stockSeq, budget) {
+  // solvable: 'unknown' rather than running unbounded. Pass `sharedMemo` to
+  // reuse cached results across multiple solveFrom calls on the same deal
+  // (e.g. solving every step of a game's history).
+  function solveFrom(state, boardCards, stockSeq, budget, sharedMemo) {
     budget = budget || 150000;
-    const memo = new Map();
+    const memo = sharedMemo || new Map();
     let nodes = 0;
 
     function rec(s) {
